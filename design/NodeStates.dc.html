@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Archivo', system-ui, -apple-system, sans-serif;
+           -webkit-font-smoothing: antialiased; }
+    a { color: #e8913a; } a:hover { color: #e8913a; opacity: .8; }
+    .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; }
+    .st { display: flex; flex-direction: column; align-items: center; position: relative; }
+    .kids { display: flex; gap: 18px; margin-top: 26px; position: relative; }
+    .kids::before { content: ""; position: absolute; left: 50%; top: -26px;
+                    width: 1px; height: 13px; background: #3a3531; }
+    .kids::after { content: ""; position: absolute; top: -13px;
+                   left: var(--rl); right: var(--rr); height: 1px; background: #3a3531; }
+    .kids > .st::before { content: ""; position: absolute; top: -13px; left: 50%;
+                          width: 1px; height: 13px; background: #3a3531; }
+    .kids.one::after { display: none; }
+    
+  </style>
+</helmet>
+<div style="width:1180px;min-height:800px;background:#0c0b09;color:#f0ece4;
+     padding:44px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:30px">
+  <div style="display:flex;flex-direction:column;gap:9px">
+    <div style="font-size:22px;font-weight:600;letter-spacing:-.015em">Every state a frame can be in</div>
+    <div style="font-size:13.5px;line-height:1.55;color:#a09890;max-width:720px">One shape and one word for each, so
+      none of them depends on colour. The two moderation states are deliberately as calm as Ready — they are ordinary
+      events, not failures.</div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:34px 44px"><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div class="st" style="width:96px">
+  <div style="width:96px;height:96px;border:1px dashed #3a3531;border-radius:2px;background:#100e0d;
+              display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px">
+    <svg viewBox="0 0 12 12" style="width:12px;height:12px;flex:none"><rect x="1.5" y="1.5" width="9" height="9" rx="1" fill="none" stroke="#a09890" stroke-width="1.4"/></svg>
+    <div class="mono" style="font-size:9px;letter-spacing:.06em;color:#a09890">Pending</div>
+    <div class="mono" style="font-size:13px;color:#f0ece4;font-variant-numeric:tabular-nums">0:04</div>
+  </div>
+  <div class="mono" style="display:none;margin-top:6px;font-size:9.5px;letter-spacing:.09em;color:#6b645c"></div>
+</div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Pending</div><span class="mono" style="font-size:9px;letter-spacing:.08em;padding:2px 6px;border:1px solid #3a3531;border-radius:2px;color:#6b645c">observed</span>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">The job is queued or running. The elapsed time is the only number the app can honestly show, so it is the only thing that moves.</div>
+    
+  </div>
+</div></div><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div class="st" style="width:96px">
+  <div style="position:relative;width:96px;height:96px;border:1px solid #2b2724;border-radius:2px;overflow:hidden;background:#191614">
+    <img src="n001.jpg" alt="" style="width:100%;height:100%;object-fit:cover;display:block">
+  </div>
+  <div class="mono" style="display:none;margin-top:6px;font-size:9.5px;letter-spacing:.09em;color:#6b645c"></div>
+</div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Ready → Stored</div><span class="mono" style="font-size:9px;letter-spacing:.08em;padding:2px 6px;border:1px solid #3a3531;border-radius:2px;color:#6b645c">observed</span>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">The bytes are on our disk and the delivery URL was never sent to the browser. The sheet only draws an image for Stored.</div>
+    <div style="font-size:12px;color:#e8913a;text-decoration:underline;text-underline-offset:3px">Edit this · Vary this</div>
+  </div>
+</div></div><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div style="width:96px;height:96px;border:1px solid #2b2724;border-radius:2px;background:#100e0d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px;box-sizing:border-box"><svg viewBox="0 0 12 12" style="width:13px;height:13px;flex:none"><rect x="1.5" y="1.5" width="9" height="9" rx="1" fill="none" stroke="#a09890" stroke-width="1.4"/><line x1="1.5" y1="6" x2="10.5" y2="6" stroke="#a09890" stroke-width="1.4"/></svg><div style="font-size:9.5px;line-height:1.25;color:#a09890;text-align:center">Request<br>moderated</div><div style="font-size:9.5px;color:#e8913a;text-decoration:underline;text-underline-offset:2px">Edit prompt</div></div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Request Moderated</div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">The prompt was refused before any compute ran. Nothing was charged. This is an ordinary event, so the card is neutral and carries no red.</div>
+    <div style="font-size:12px;color:#e8913a;text-decoration:underline;text-underline-offset:3px">Edit the prompt</div>
+  </div>
+</div></div><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div style="width:96px;height:96px;border:1px solid #2b2724;border-radius:2px;background:#100e0d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px;box-sizing:border-box"><svg viewBox="0 0 12 12" style="width:13px;height:13px;flex:none"><rect x="1.5" y="1.5" width="9" height="9" rx="1" fill="none" stroke="#a09890" stroke-width="1.4"/><line x1="1.5" y1="6" x2="10.5" y2="6" stroke="#a09890" stroke-width="1.4"/></svg><div style="font-size:9.5px;line-height:1.25;color:#a09890;text-align:center">Content<br>moderated</div><div style="font-size:9.5px;color:#e8913a;text-decoration:underline;text-underline-offset:2px">Edit prompt</div></div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Content Moderated</div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">The image was made and then withheld. Different from the one above, and it costs money, so the card says which happened.</div>
+    <div style="font-size:12px;color:#e8913a;text-decoration:underline;text-underline-offset:3px">Edit the prompt</div>
+  </div>
+</div></div><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div style="width:96px;height:96px;border:1px solid #2b2724;border-radius:2px;background:#100e0d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px;box-sizing:border-box"><svg viewBox="0 0 12 12" style="width:13px;height:13px;flex:none"><path d="M6 1.5 11 10.5H1z" fill="none" stroke="#a09890" stroke-width="1.4" stroke-linejoin="round"/></svg><div style="font-size:9.5px;line-height:1.25;color:#a09890;text-align:center">Failed</div><div style="font-size:9.5px;color:#e8913a;text-decoration:underline;text-underline-offset:2px">Try again</div></div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Error</div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">The generation failed. This one is a failure and is allowed to look like one — a triangle and the word, never colour alone.</div>
+    <div style="font-size:12px;color:#e8913a;text-decoration:underline;text-underline-offset:3px">Try again</div>
+  </div>
+</div></div><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div style="width:96px;height:96px;border:1px solid #2b2724;border-radius:2px;background:#100e0d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px;box-sizing:border-box"><svg viewBox="0 0 12 12" style="width:13px;height:13px;flex:none"><rect x="1.5" y="1.5" width="9" height="9" rx="1" fill="none" stroke="#a09890" stroke-width="1.4" stroke-dasharray="2.6 2.2"/></svg><div style="font-size:9.5px;line-height:1.25;color:#a09890;text-align:center">Expired</div><div style="font-size:9.5px;color:#e8913a;text-decoration:underline;text-underline-offset:2px">Run again</div></div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Task not found</div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">The task aged out on the vendor side. The prompt and the seed are still ours, so the node offers to run it again.</div>
+    <div style="font-size:12px;color:#e8913a;text-decoration:underline;text-underline-offset:3px">Run it again</div>
+  </div>
+</div></div><div><div style="display:flex;gap:18px;align-items:flex-start">
+  <div style="flex:none"><div class="st" style="width:96px">
+  <div style="position:relative;width:96px;height:96px;border:2px solid #e8913a;border-radius:2px;overflow:hidden;background:#191614">
+    <img src="n003.jpg" alt="" style="width:100%;height:100%;object-fit:cover;display:block"><div style="position:absolute;top:-1px;left:-1px;width:0;height:0;border-top:9px solid #e8913a;border-right:9px solid transparent"></div>
+  </div>
+  <div class="mono" style="display:none;margin-top:6px;font-size:9.5px;letter-spacing:.09em;color:#e8913a"> ‹ selected</div>
+</div></div>
+  <div style="display:flex;flex-direction:column;gap:7px;padding-top:2px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="mono" style="font-size:11.5px;letter-spacing:.07em;color:#f0ece4">Selected</div>
+    </div>
+    <div style="font-size:12.5px;line-height:1.5;color:#a09890;max-width:250px">Not an API state. A two pixel ring plus a corner notch, so selection reads without colour, and aria-selected carries it to a screen reader.</div>
+    
+  </div>
+</div></div></div>
+  <div style="margin-top:6px;padding:16px 18px;border:1px solid #2b2724;border-radius:3px;background:#100e0d;
+              display:flex;gap:12px;align-items:flex-start;max-width:820px">
+    <svg viewBox="0 0 12 12" style="width:13px;height:13px;flex:none"><rect x="1.5" y="1.5" width="9" height="9" rx="1" fill="none" stroke="#6b645c" stroke-width="1.4" stroke-dasharray="2.6 2.2"/></svg>
+    <div style="font-size:12.5px;line-height:1.55;color:#a09890">
+      <strong style="color:#f0ece4;font-weight:600">Reasoning and Generating are not drawn.</strong>
+      The API documents them, but across three real generations — including a 4 MP job polled every 250 ms for 17
+      seconds — the status went straight from Pending to Ready, and <span class="mono">progress</span> and
+      <span class="mono">preview</span> were null on every poll. There is no progress bar here because there is no
+      real number to drive one.</div>
+  </div>
+</div>
+</x-dc>
+</body>
+</html>

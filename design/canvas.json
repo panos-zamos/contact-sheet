@@ -1,0 +1,98 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Darkroom \u2014 dark",
+      "page": "page-1"
+    },
+    {
+      "file": "Lightbox.dc.html",
+      "x": 1560,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Lightbox \u2014 light",
+      "page": "page-1"
+    },
+    {
+      "file": "NodeStates.dc.html",
+      "x": 0,
+      "y": 1060,
+      "w": 1180,
+      "h": 800,
+      "title": "Node states",
+      "page": "page-1"
+    },
+    {
+      "file": "TreeShapes.dc.html",
+      "x": 1320,
+      "y": 1060,
+      "w": 1240,
+      "h": 680,
+      "title": "Tree shapes",
+      "page": "page-1"
+    },
+    {
+      "file": "DirectionArchive.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1000,
+      "h": 740,
+      "title": "Direction \u2014 Archive",
+      "page": "page-2"
+    },
+    {
+      "file": "DirectionInstrument.dc.html",
+      "x": 1120,
+      "y": 0,
+      "w": 1000,
+      "h": 740,
+      "title": "Direction \u2014 Instrument",
+      "page": "page-2"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "pick-direction",
+      "x": 0,
+      "y": -150,
+      "w": 620,
+      "page": "page-1",
+      "text": "You skipped the direction question, so this page is the leading candidate \u2014 Darkroom in dark, Lightbox in light, one amber accent, same palette defined once.\n\nThe other two directions are on page 2. Pick one and I build it."
+    },
+    {
+      "id": "tree-concern",
+      "x": 1320,
+      "y": 910,
+      "w": 460,
+      "page": "page-1",
+      "text": "You said the tree rendering could be a problem. You were right \u2014 this artboard is the answer. Three options, honest trade-offs. My pick is the third."
+    },
+    {
+      "id": "alt-note",
+      "x": 0,
+      "y": -130,
+      "w": 560,
+      "page": "page-2",
+      "text": "Lower fidelity on purpose. These exist to settle the direction, not to be built. Say the word and either one becomes the real screen."
+    }
+  ],
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Contact Sheet"
+    },
+    {
+      "id": "page-2",
+      "name": "Other directions"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "page-1"
+  }
+}

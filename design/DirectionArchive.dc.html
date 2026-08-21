@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;600&family=IBM+Plex+Mono:wght@400&display=swap">
+  <style>
+    body { margin: 0; font-family: 'Spectral', Georgia, serif; -webkit-font-smoothing: antialiased; }
+    a { color: #a8332a; } a:hover { color: #a8332a; opacity: .8; }
+    .m { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+    
+  </style>
+</helmet>
+<div style="width:1000px;height:620px;background:#faf7f1;color:#1a1714;display:flex;flex-direction:column">
+  <div style="flex:1;display:flex;min-height:0">
+    <aside style="width:290px;flex:none;background:#f2ece1;border-right:1px solid #ddd2bf;padding:22px;box-sizing:border-box;
+                  display:flex;flex-direction:column;gap:22px">
+      <div style="display:flex;align-items:baseline;justify-content:space-between">
+        <div style="font-size:16px;font-weight:600">Contact Sheet</div>
+        <div class="m" style="font-size:9.5px;letter-spacing:.1em;color:#8d8375;text-transform:uppercase">sheet</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0">
+  <div style="width:56px;height:56px;background:#f2ece1;border:1px solid #ddd2bf;border-radius:2px"></div>
+  <div style="width:1px;height:16px;background:#ddd2bf"></div>
+  <div style="display:flex;gap:14px;align-items:flex-start">
+    <div style="display:flex;flex-direction:column;align-items:center"><div style="width:48px;height:48px;background:#f2ece1;border:1px solid #ddd2bf;border-radius:2px"></div></div>
+    <div style="display:flex;flex-direction:column;align-items:center">
+      <div style="width:48px;height:48px;background:#f2ece1;border:2px solid #a8332a;border-radius:2px"></div>
+      <div style="width:1px;height:14px;background:#ddd2bf"></div>
+      <div style="display:flex;gap:10px"><div style="width:40px;height:40px;background:#f2ece1;border:1px solid #ddd2bf;border-radius:2px"></div><div style="width:40px;height:40px;background:#f2ece1;border:1px solid #ddd2bf;border-radius:2px"></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center"><div style="width:48px;height:48px;background:#f2ece1;border:1px solid #ddd2bf;border-radius:2px"></div></div>
+  </div>
+</div>
+    </aside>
+    <main style="flex:1;display:flex;flex-direction:column;padding:22px 30px;box-sizing:border-box;gap:16px;min-width:0">
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;min-height:0">
+        <div style="width:270px;height:270px;background:#f2ece1;border:1px solid #ddd2bf;border-radius:2px"></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div class="m" style="font-size:9.5px;letter-spacing:.1em;color:#8d8375;text-transform:uppercase">prompt</div>
+        <div style="font-size:15px;line-height:1.45;color:#1a1714">a red enamel coffee pot on a white windowsill</div>
+        <div style="display:flex;gap:26px;margin-top:6px">
+          <div class="m" style="font-size:11px;color:#5a5148">seed 42</div>
+          <div class="m" style="font-size:11px;color:#5a5148">3 credits</div>
+          <div class="m" style="font-size:11px;color:#5a5148">flux-2-pro</div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer style="height:64px;flex:none;border-top:1px solid #ddd2bf;background:#f2ece1;display:flex;align-items:center;
+                 gap:14px;padding:0 30px;box-sizing:border-box">
+    <div style="flex:1;height:38px;background:#faf7f1;border:1px solid #ddd2bf;border-radius:2px"></div>
+    <div style="background:#a8332a;color:#faf7f1;padding:10px 20px;border-radius:2px;font-size:13px;font-weight:600">Generate</div>
+  </footer>
+  <div style="border-top:1px solid #ddd2bf;padding:16px 30px;background:#faf7f1">
+    <div style="font-size:15px;font-weight:600;margin-bottom:5px">Archive / Taxonomy</div>
+    <div style="font-size:12.5px;line-height:1.5;color:#5a5148;max-width:820px">Leans on the real claim of §1 — nothing is ever lost. Paper ground, editorial serif, the tree drawn as a hairline taxonomy plate, metadata set as marginalia.
+      <span style="color:#8d8375"> — a scholarly surface on a tool that produces an image in three seconds can read as slower than it is.</span></div>
+  </div>
+</div>
+</x-dc>
+</body>
+</html>

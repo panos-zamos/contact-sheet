@@ -21,3 +21,6 @@ npm-debug.log*
 .vercel
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# design canvas build output - re-seeded from the .dc.html sources
+design/contact-sheet-interface.html

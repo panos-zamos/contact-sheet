@@ -29,14 +29,22 @@ api() { curl -sS -H "x-key: $BFL_API_KEY" "$@"; }
 hr()  { printf '\n\033[1m== %s ==\033[0m\n' "$1"; }
 
 poll_until_done() {  # $1 = polling url, $2 = output file
-  local url="$1" out="$2" last="" st
+  local url="$1"
+  local out="$2"
+  local st pr pv sawpr=0 sawpv=0
   for i in $(seq 1 240); do
     api "$url" > "$out" || true
     st=$(jq -r '.status // "?"' "$out")
-    if [ "$st" != "$last" ]; then printf '   poll %-3s status=%s\n' "$i" "$st"; last="$st"; fi
-    case "$st" in Ready|Error|"Request Moderated"|"Content Moderated"|"Task not found") return 0 ;; esac
+    pr=$(jq -r 'if .progress == null then "-" else (.progress|tostring) end' "$out")
+    pv=$(jq -r 'if .preview == null then "-" else "YES" end' "$out")
+    [ "$pr" != "-" ] && sawpr=1
+    [ "$pv" != "-" ] && sawpv=1
+    printf '   poll %-3s status=%-18s progress=%-8s preview=%s\n' "$i" "$st" "$pr" "$pv"
+    case "$st" in Ready|Error|"Request Moderated"|"Content Moderated"|"Task not found") break ;; esac
     sleep 0.5
   done
+  printf '   >> progress was ever a real number: %s | preview ever present: %s\n' \
+    "$([ $sawpr = 1 ] && echo YES || echo NO)" "$([ $sawpv = 1 ] && echo YES || echo NO)"
 }
 
 # ---------------------------------------------------------------------------
@@ -46,6 +54,10 @@ api "$BASE/credits" | tee "$OUT/credits.json" | jq .
 # ---------------------------------------------------------------------------
 # Upsampling is left ON here on purpose. If `details` ever carries the effective
 # prompt, this is the request that shows it. The app itself sets disable_pup.
+if [ "${PROBE_REUSE:-0}" = "1" ] && [ -s "$OUT/source.jpg" ] && [ -s "$OUT/poll.json" ]; then
+  hr "1. REUSING the earlier generation from $OUT (no new spend)"
+  jq 'del(.result.sample)' "$OUT/poll.json"
+else
 hr "1. POST /v1/flux-2-pro  (disable_pup FALSE, to expose any upsampled prompt)"
 api -X POST "$BASE/flux-2-pro" -H 'Content-Type: application/json' \
   -d '{"prompt":"a red enamel coffee pot on a white windowsill","width":1024,"height":1024,"seed":42,"output_format":"jpeg","disable_pup":false}' \
@@ -59,9 +71,10 @@ jq 'del(.result.sample)' "$OUT/poll.json"
 
 SAMPLE=$(jq -r '.result.sample // empty' "$OUT/poll.json")
 [ -n "$SAMPLE" ] || { echo "No sample returned. Cannot continue to question 2."; exit 1; }
-
-hr "2. Fetch the bytes, then downscale for a small inline test"
 curl -sS -o "$OUT/source.jpg" "$SAMPLE"
+fi
+
+hr "2. Downscale for a small inline test"
 python3 - "$OUT" <<'PY'
 import sys, pathlib
 from PIL import Image
@@ -74,7 +87,10 @@ PY
 
 # Builds one request body and posts it. Prints whether the API accepted it.
 try_edit() {  # $1 = label, $2 = image file, $3 = "datauri" | "bare"
-  local label="$1" img="$2" form="$3" file="$OUT/req-$label.json"
+  local label="$1"
+  local img="$2"
+  local form="$3"
+  local file="$OUT/req-$label.json"
   python3 - "$img" "$form" "$file" <<'PY'
 import sys, json, base64, pathlib
 img, form, dest = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -116,9 +132,10 @@ fi
 
 # ---------------------------------------------------------------------------
 hr "ANSWERS"
-echo "Q1  does .details carry the effective prompt?"
-jq -r '(.details // {}) | if length == 0 then "    NO - details is empty or absent" else "    keys: \(keys|join(", "))" end' "$OUT/poll.json"
-jq '.details' "$OUT/poll.json"
+echo "Q1  where does the effective prompt come back?"
+jq -r '"    .details      = \(.details|tojson)"' "$OUT/poll.json" 2>/dev/null || true
+jq -r '"    .result.prompt present: \(if .result.prompt then "YES" else "no" end)"' "$OUT/poll.json"
+jq -r '"    .result.seed          : \(.result.seed // "absent")"' "$OUT/poll.json"
 echo
 echo "Q2  what does input_image accept?"
 if [ -n "$WINNER" ]; then

@@ -66,10 +66,25 @@ Pending → Reasoning → Generating → Ready
                     ↘ Task not found
 ```
 
-The response also carries `progress` (a number) and `preview` (an object). So the
-honest interface is not a spinner. It is the current state in words, a progress
-bar that moves because a real number moves it, and the preview drawn into the node
-as soon as one exists.
+The response also carries `progress` (a number) and `preview` (an object).
+
+> **Measured on 2026-08-21, and it changes this section.** Across three real
+> generations — 1 MP twice and 4 MP once, the last polled at 250 ms for 17
+> seconds — `progress` and `preview` were `null` on **every** poll, and the only
+> states that occurred were `Pending` and `Ready`. `Reasoning` and `Generating`
+> never appeared. See `scripts/probe-progress.sh`.
+>
+> So there is no progress bar to build, and no preview to draw. A bar fed by a
+> permanently null field is exactly the dishonest spinner this section rejects,
+> and §9 forbids anything that moves without reporting real progress.
+>
+> The honest interface for a running node is therefore **the state in words and
+> the elapsed time**, which is a real number the app owns. If the vendor starts
+> populating `progress`, the bar is a small addition — the poller already reads
+> the field.
+
+The four terminal states below are unchanged and still carry the design weight,
+because they are what the interface has to explain.
 
 **The two moderation states are not errors and must not read as errors.** "Request
 Moderated" means the prompt was refused before any compute ran. "Content
@@ -150,9 +165,11 @@ being a control.
 `cost` arrives with the POST response, before the image does. Each node therefore
 shows its price while it is still generating.
 
-## 5.1 Two questions to answer with one call on day one
+## 5.1 Two questions, answered on day one
 
-Both change the code, and both are cheap to settle before any of it is written.
+Both changed the code, and both were settled before any of it was written.
+`scripts/probe-api.sh` reproduces the run. Original reasoning kept below, with
+the measured answer after each.
 
 **Does the poll response return the upsampled prompt?** `ResultResponse.details`
 is an untyped object in the schema, so that is where it would be. If it carries
@@ -160,6 +177,17 @@ the effective prompt, add a `node.effective_prompt` column, show the typed promp
 and the run prompt together on the stage, and offer upsampling as a switch that
 is off by default. If it does not, `disable_pup: true` stays the only setting and
 the switch is never built.
+
+> **Answered: yes, but not where this expected.** `details` is `null`. The
+> effective prompt comes back as **`result.prompt`**, and `result.seed` comes
+> with it. With `disable_pup: false` the field holds the model rewrite. With
+> `disable_pup: true` it holds the typed prompt, unchanged.
+>
+> So `node.effective_prompt` is built, the stage shows the typed prompt and the
+> run prompt together, and upsampling becomes a switch that is off by default.
+>
+> `result.seed` matters more than it looks. When no seed is sent the server picks
+> one and returns it. **Vary this** cannot work without reading it back.
 
 **Is `input_image` base64 or a URL?** The schema says "Path to the input image"
 and types it as a string, which settles nothing. The dump does carry a hint:
@@ -169,6 +197,10 @@ variant at all. A dedicated path field existing next to `input_image` is evidenc
 that `input_image` itself takes inline data. Treat base64 as the working
 assumption and confirm it, because if it is a URL instead, source images need a
 publicly reachable route — which `/i/{imageId}` already is.
+
+> **Answered: base64, as a data URI.** `"input_image": "data:image/jpeg;base64,…"`
+> was accepted first try. No public URL is needed, so an edit never depends on
+> `/i/{imageId}` being reachable from outside.
 
 ## 6. Who pays
 
@@ -266,13 +298,15 @@ that a webhook receiver can replace it without touching the routes.
 One screen, two panels, and a bar.
 
 **The sheet (left, resizable).** The tree, drawn top-down. Each node is a
-thumbnail with a state. A generating node shows its preview if there is one, its
-progress bar, and its state in words. A moderated node shows a neutral card with
+thumbnail with a state. A generating node shows its state in words and the
+elapsed time. It shows no progress bar and no preview, because §4.1 measured both
+fields as always null. A moderated node shows a neutral card with
 the reason and an "edit the prompt" action. Siblings sit side by side, so a
 branch point is visible as a branch point. The selected node is outlined.
 
 **The stage (right).** The selected image at full size. Under it: the prompt, the
-seed, the cost, the model, and whether the prompt was upsampled. A download
+seed as the API returned it, the cost, the model, and, when the two differ, the
+typed prompt beside the prompt that actually ran. A download
 button. Two actions — **Edit this** and **Vary this** (same prompt, new seed).
 Vary is a controlled variation only because §5 turns prompt upsampling off. With
 it on, the prompt would change too and the seed would control nothing.
@@ -290,8 +324,12 @@ Design rules, so the thing does not look generated:
 
 ## 10. Stack and deploy
 
-Next.js 15, React 19, TypeScript, Tailwind. `better-sqlite3`. No component
+Next.js 16, React 19, TypeScript, Tailwind 4. `better-sqlite3`. No component
 library beyond headless primitives.
+
+Next 16 rather than 15 for one reason: it ships version-matched documentation
+inside `node_modules/next/dist/docs/`. Most of this code is written by an agent,
+and an agent that reads the installed API beats one that remembers an older one.
 
 Deployed in Docker behind the Caddy reverse proxy on the existing Digital Ocean
 droplet, at a subdomain of `holisticagency.com`. The droplet already runs Caddy
@@ -362,9 +400,11 @@ the metric before looking, and do not read the result early. If traffic is thin,
 say so and draw no conclusion — a demo app is a small sample, and an underpowered
 test that gets reported as a finding is worse than no test.
 
-**Self-hosted PostHog, on the same droplet.** No third party, no transfer out of
-the EU, and the analytics container sits beside the app container in the same
-Compose file. The session cookie from §7 is already unguessable and already
+**PostHog Cloud, EU region, free tier.** Self-hosting was the original plan and
+it is the better one, but a second container is a cost this build cannot carry.
+The EU region keeps the data in the EU. It does not keep the claim that there is
+no third party: PostHog becomes a processor, so the consent argument below is
+weaker than it was and needs the check it already asks for. The session cookie from §7 is already unguessable and already
 needed to make the app work, so it doubles as the anonymous identifier. No
 account, no email, no address, and no prompt text in any event property — prompts
 are user content and do not belong in an analytics store.

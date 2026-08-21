@@ -26,7 +26,8 @@ def shell(p, body, w, h, extra_css=""):
 <helmet>
   {FONTS}
   <style>
-    body {{ margin: 0; font-family: 'Archivo', system-ui, -apple-system, sans-serif;
+    body {{ margin: 0; background: {p['ground']}; color: {p['text']};
+           font-family: 'Archivo', system-ui, -apple-system, sans-serif;
            -webkit-font-smoothing: antialiased; }}
     a {{ color: {p['accent']}; }} a:hover {{ color: {p['accent']}; opacity: .8; }}
     .mono {{ font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace; }}
@@ -415,13 +416,14 @@ def sketch(fonts, css_font, mono, pal, name, axis, tradeoff, extra=""):
 <helmet>
   {fonts}
   <style>
-    body {{ margin: 0; font-family: {css_font}; -webkit-font-smoothing: antialiased; }}
+    body {{ margin: 0; background: {g}; color: {tx};
+           font-family: {css_font}; -webkit-font-smoothing: antialiased; }}
     a {{ color: {ac}; }} a:hover {{ color: {ac}; opacity: .8; }}
     .m {{ font-family: {mono}; }}
     {extra}
   </style>
 </helmet>
-<div style="width:1000px;height:620px;background:{g};color:{tx};display:flex;flex-direction:column">
+<div style="width:1000px;height:700px;background:{g};color:{tx};display:flex;flex-direction:column">
   <div style="flex:1;display:flex;min-height:0">
     <aside style="width:290px;flex:none;background:{pn};border-right:1px solid {ln};padding:22px;box-sizing:border-box;
                   display:flex;flex-direction:column;gap:22px">
@@ -451,7 +453,7 @@ def sketch(fonts, css_font, mono, pal, name, axis, tradeoff, extra=""):
     <div style="flex:1;height:38px;background:{g};border:1px solid {ln};border-radius:2px"></div>
     <div style="background:{ac};color:{g};padding:10px 20px;border-radius:2px;font-size:13px;font-weight:600">Generate</div>
   </footer>
-  <div style="border-top:1px solid {ln};padding:16px 30px;background:{g}">
+  <div style="flex:none;border-top:1px solid {ln};padding:18px 30px;background:{g}">
     <div style="font-size:15px;font-weight:600;margin-bottom:5px">{name}</div>
     <div style="font-size:12.5px;line-height:1.5;color:{dm};max-width:820px">{axis}
       <span style="color:{ft}"> — {tradeoff}</span></div>
@@ -487,15 +489,15 @@ canvas = {
   "artboards": [
     {"file": "Main.dc.html",       "x": 0,    "y": 0,    "w": 1440, "h": 900, "title": "Darkroom — dark",  "page": "page-1"},
     {"file": "Lightbox.dc.html",   "x": 1560, "y": 0,    "w": 1440, "h": 900, "title": "Lightbox — light", "page": "page-1"},
-    {"file": "NodeStates.dc.html", "x": 0,    "y": 1060, "w": 1180, "h": 800, "title": "Node states",      "page": "page-1"},
-    {"file": "TreeShapes.dc.html", "x": 1320, "y": 1060, "w": 1240, "h": 680, "title": "Tree shapes",      "page": "page-1"},
-    {"file": "DirectionArchive.dc.html",    "x": 0,    "y": 0, "w": 1000, "h": 740, "title": "Direction — Archive",    "page": "page-2"},
-    {"file": "DirectionInstrument.dc.html", "x": 1120, "y": 0, "w": 1000, "h": 740, "title": "Direction — Instrument", "page": "page-2"}
+    {"file": "NodeStates.dc.html", "x": 0,    "y": 1060, "w": 1180, "h": 1180, "title": "Node states",      "page": "page-1"},
+    {"file": "TreeShapes.dc.html", "x": 1320, "y": 1060, "w": 1240, "h": 820, "title": "Tree shapes",      "page": "page-1"},
+    {"file": "DirectionArchive.dc.html",    "x": 0,    "y": 0, "w": 1000, "h": 700, "title": "Direction — Archive",    "page": "page-2"},
+    {"file": "DirectionInstrument.dc.html", "x": 1120, "y": 0, "w": 1000, "h": 700, "title": "Direction — Instrument", "page": "page-2"}
   ],
   "annotations": [
     {"id": "pick-direction", "x": 0, "y": -150, "w": 620, "page": "page-1",
      "text": "You skipped the direction question, so this page is the leading candidate — Darkroom in dark, Lightbox in light, one amber accent, same palette defined once.\n\nThe other two directions are on page 2. Pick one and I build it."},
-    {"id": "tree-concern", "x": 1320, "y": 910, "w": 460, "page": "page-1",
+    {"id": "tree-concern", "x": 1320, "y": 890, "w": 460, "page": "page-1",
      "text": "You said the tree rendering could be a problem. You were right — this artboard is the answer. Three options, honest trade-offs. My pick is the third."},
     {"id": "alt-note", "x": 0, "y": -130, "w": 560, "page": "page-2",
      "text": "Lower fidelity on purpose. These exist to settle the direction, not to be built. Say the word and either one becomes the real screen."}

@@ -23,7 +23,7 @@
       "x": 0,
       "y": 1060,
       "w": 1180,
-      "h": 800,
+      "h": 1180,
       "title": "Node states",
       "page": "page-1"
     },
@@ -32,7 +32,7 @@
       "x": 1320,
       "y": 1060,
       "w": 1240,
-      "h": 680,
+      "h": 820,
       "title": "Tree shapes",
       "page": "page-1"
     },
@@ -41,7 +41,7 @@
       "x": 0,
       "y": 0,
       "w": 1000,
-      "h": 740,
+      "h": 700,
       "title": "Direction \u2014 Archive",
       "page": "page-2"
     },
@@ -50,7 +50,7 @@
       "x": 1120,
       "y": 0,
       "w": 1000,
-      "h": 740,
+      "h": 700,
       "title": "Direction \u2014 Instrument",
       "page": "page-2"
     }
@@ -67,7 +67,7 @@
     {
       "id": "tree-concern",
       "x": 1320,
-      "y": 910,
+      "y": 890,
       "w": 460,
       "page": "page-1",
       "text": "You said the tree rendering could be a problem. You were right \u2014 this artboard is the answer. Three options, honest trade-offs. My pick is the third."

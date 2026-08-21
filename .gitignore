@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+build/
+
+# secrets - never commit
+.env
+.env.local
+.env*.local
+
+# runtime state
+data/
+*.sqlite
+*.sqlite-journal
+*.db
+
+.DS_Store
+*.log
+npm-debug.log*
+
+.vercel
+next-env.d.ts
+tsconfig.tsbuildinfo

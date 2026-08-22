@@ -14,13 +14,18 @@ node_modules/
 out/
 build/
 
-# Nothing below is read at build time or at run time.
+# Nothing below is read at build time or at run time. Keeping them out also
+# keeps the build cache: a change to a deploy file must not invalidate the
+# layer that copies the source.
 .agents/
 backups/
+deploy/
 design/
 docs/
 scripts/
 tests/
+Dockerfile
+.dockerignore
 vitest.config.mts
 *.md
 !README.md

@@ -95,6 +95,15 @@ chown -R 1000:1000 /opt/contact-sheet/data     # the container runs as uid 1000
 # copy deploy/docker-compose.yml and deploy/.env into /opt/contact-sheet/deploy
 ```
 
+DNS: `sheet.holisticagency.com` is **its own DigitalOcean zone**, not a `sheet`
+record inside `holisticagency.com`. The empty sub-zone already existed, and
+DigitalOcean answers from the most specific zone it holds, so a record added in
+the parent zone is served by nothing. The A record therefore sits at `@` inside
+the `sheet.holisticagency.com` zone. Give it ten minutes before pointing Caddy
+at the name: the three DigitalOcean nameservers answer at different times, and a
+site block added early starts an ACME attempt that fails and counts against the
+rate limit for that hostname.
+
 The Caddy site block was appended to `/opt/a-apps/deploy/Caddyfile`, then:
 
 ```bash

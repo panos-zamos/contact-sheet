@@ -33,13 +33,23 @@ export function formatElapsed(ms: number): string {
  * its anchor needs no reset and the reading stays right either way.
  */
 export function useElapsed(startedAt: number | null, running: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
+  // Zero until a timer says otherwise, so the server and the browser agree on
+  // the first paint. A clock reading taken during render would not match, and
+  // React reports that as a hydration error.
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
-    if (startedAt === null || !running) return;
-    const timer = setInterval(() => { setNow(Date.now()); }, TICK_MS);
+    if (startedAt === null) return;
+    const read = (): void => { setNow(Date.now()); };
+    if (!running) {
+      // One last reading, so a frame that just stopped shows its real time.
+      const once = setTimeout(read, 0);
+      return () => { clearTimeout(once); };
+    }
+    const timer = setInterval(read, TICK_MS);
     return () => { clearInterval(timer); };
   }, [startedAt, running]);
 
-  return startedAt === null ? 0 : Math.max(0, now - startedAt);
+  if (startedAt === null || now === 0) return 0;
+  return Math.max(0, now - startedAt);
 }

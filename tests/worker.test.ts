@@ -275,9 +275,9 @@ describe('an edit', () => {
 
     expect(row(node.id).status).toBe('Stored');
     expect(submitBodies()[0].input_image).toMatch(/^data:image\/jpeg;base64,/);
-    // The vendor billed for an input image, which is the only proof from its
-    // side that the bytes arrived and were used.
-    expect(row(node.id).input_mp).toBeGreaterThan(0);
+    // The reading the vendor sends back is kept. Against the live API it is
+    // also the proof that the bytes arrived, because it is zero without them.
+    expect(row(node.id).input_mp).toBe(1);
   });
 
   it('ends the frame when the parent image is gone, rather than retrying for ever', async () => {

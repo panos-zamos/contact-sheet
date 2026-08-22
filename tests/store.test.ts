@@ -4,9 +4,11 @@
  * frame on the sheet, while a file with no row is only wasted disk.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { db, IMAGE_DIR } from '@/lib/db';
+import { db, IMAGE_DIR, migrate } from '@/lib/db';
 import { imageRow, readImage, storeImage } from '@/lib/store';
 import { jpegBytes, newSession, pngBytes } from './helpers';
 
@@ -67,5 +69,34 @@ describe('readImage', () => {
 
   it('returns null for an image that was never stored', () => {
     expect(readImage('i_missing')).toBeNull();
+  });
+});
+
+describe('migrate', () => {
+  // Nothing else covers this. Every test run opens a new database, where the
+  // schema creates every column and the migration has nothing to do. The case
+  // that matters is the opposite one, and it is the case that reaches the
+  // droplet: a database written before a column existed.
+  it('adds a column that a database written earlier does not have', () => {
+    const file = path.join(os.tmpdir(), `cs-migrate-${Date.now()}.sqlite`);
+    const old = new Database(file);
+    old.exec(`CREATE TABLE node (id TEXT PRIMARY KEY, status TEXT NOT NULL)`);
+    old.prepare("INSERT INTO node (id, status) VALUES ('n_1', 'Stored')").run();
+
+    migrate(old);
+
+    const names = (old.prepare('PRAGMA table_info(node)').all() as Array<{ name: string }>)
+      .map((c) => c.name);
+    expect(names).toContain('progress');
+    expect(names).toContain('input_mp');
+    expect(names).toContain('output_mp');
+    // The rows that were already there survive it.
+    expect(old.prepare("SELECT status FROM node WHERE id = 'n_1'").get())
+      .toEqual({ status: 'Stored' });
+
+    // Running it twice must not fail, because it runs on every start.
+    expect(() => { migrate(old); }).not.toThrow();
+    old.close();
+    fs.rmSync(file, { force: true });
   });
 });

@@ -94,6 +94,11 @@ else
   remote "cd $DEPLOY_PATH/deploy && docker compose pull"
 fi
 
+# The compose file travels with the image. Without this, a change to it is
+# committed, looks deployed, and is not on the droplet, with nothing saying so.
+echo -e "${GREEN}Sending the compose file${NC}"
+scp "${SSH_OPTS[@]}" -q "$REPO_ROOT/deploy/docker-compose.yml" "$DEPLOY_HOST:$DEPLOY_PATH/deploy/docker-compose.yml"
+
 echo -e "${GREEN}Restarting on $DEPLOY_HOST${NC}"
 # No --remove-orphans. A one service stack has no orphan to remove, and the
 # flag deletes every container Compose believes belongs to this project.

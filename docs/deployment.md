@@ -66,6 +66,14 @@ network that stack already made. Two rules keep them apart:
 2. **`scripts/deploy.sh` does not pass `--remove-orphans`.** A one service
    stack has no orphan to remove, so the flag can only do harm.
 
+**The Caddy site block lives on the droplet only.** `/opt/a-apps/deploy/Caddyfile`
+is the running copy, and it already differs from the copy in the a-apps
+repository. `deploy/Caddyfile.sheet` here is the source of truth for the block,
+but the a-apps repository does not know the block must exist. Anyone who deploys
+that repository's Caddyfile over the droplet copy takes this site off the
+internet, and the cause will look unrelated. The block belongs in the a-apps
+repository as well.
+
 Two cautions about the a-apps stack, found while deploying and not fixed here:
 
 - Its registry credentials on the droplet have expired. `docker compose pull`

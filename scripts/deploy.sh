@@ -1,46 +1,91 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build here, push to the registry, pull on the droplet. One command:
+# Build here, ship to the droplet, restart, wait for the health check.
 #
-#   ./scripts/deploy.sh              build, push, then deploy
-#   ./scripts/deploy.sh --no-build   deploy the tag that is already in the registry
+#   ./scripts/deploy.sh                 build and ship over SSH (default)
+#   ./scripts/deploy.sh --no-build      ship the image already built here
+#   ./scripts/deploy.sh --via registry  push to the registry, pull on the droplet
 #
 # The droplet holds 957 MB of memory and no swap, which is not enough for
-# `next build`. That is why the build stays here.
+# `next build`. That is the whole reason the build stays on this machine.
+#
+# SSH is the default because the DigitalOcean registry is on the Starter tier:
+# one repository, and the a-apps stack already holds two. `docker save` over the
+# existing SSH connection needs no subscription and no second account. The
+# registry path is kept because it is one flag away if that tier ever changes.
 
 GREEN='\033[0;32m'; YELLOW='\033[1;33m'; RED='\033[0;31m'; NC='\033[0m'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || { echo -e "${RED}Error: command not found: $1${NC}" >&2; exit 1; }
 }
-
 require_cmd docker
 require_cmd ssh
+require_cmd git
 
 DEPLOY_HOST="${DEPLOY_HOST:-root@holisticagency.com}"
 DEPLOY_PATH="${DEPLOY_PATH:-/opt/contact-sheet}"
+REGISTRY="${REGISTRY:-registry.digitalocean.com/holisticagency}"
+IMAGE_TAG="${IMAGE_TAG:-latest}"
 BUILD=1
+VIA=ssh
 
-for arg in "$@"; do
-  case "$arg" in
+while [ $# -gt 0 ]; do
+  case "$1" in
     --no-build) BUILD=0 ;;
-    *) echo -e "${RED}Unknown option: $arg${NC}" >&2; exit 1 ;;
+    --via) shift; VIA="${1:-}" ;;
+    *) echo -e "${RED}Unknown option: $1${NC}" >&2; exit 1 ;;
   esac
+  shift
 done
 
-if [ "$BUILD" -eq 1 ]; then
-  "$SCRIPT_DIR/publish-image.sh"
+case "$VIA" in
+  ssh)      IMAGE=contact-sheet ;;
+  registry) IMAGE="$REGISTRY/contact-sheet" ;;
+  *) echo -e "${RED}--via takes ssh or registry${NC}" >&2; exit 1 ;;
+esac
+
+# A second, immovable tag. `latest` says what runs now; the commit tag is what
+# you name when you have to go back to what ran before.
+COMMIT_TAG="$(git -C "$REPO_ROOT" rev-parse --short HEAD)"
+if [ -n "$(git -C "$REPO_ROOT" status --porcelain)" ]; then
+  COMMIT_TAG="$COMMIT_TAG-dirty"
+  echo -e "${YELLOW}Working tree is dirty. Second tag: $COMMIT_TAG${NC}"
 fi
 
-echo -e "${GREEN}Deploying on $DEPLOY_HOST${NC}"
-ssh "$DEPLOY_HOST" "cd $DEPLOY_PATH/deploy && docker compose pull && docker compose up -d --remove-orphans && docker compose ps"
+cd "$REPO_ROOT"
+
+if [ "$BUILD" -eq 1 ]; then
+  echo -e "${GREEN}Building $IMAGE:$IMAGE_TAG${NC}"
+  docker build -t "$IMAGE:$IMAGE_TAG" -t "$IMAGE:$COMMIT_TAG" .
+fi
+
+if [ "$VIA" = "ssh" ]; then
+  echo -e "${GREEN}Shipping to $DEPLOY_HOST over SSH${NC}"
+  # Both tags travel in one archive, so the shared layers cross the wire once.
+  docker save "$IMAGE:$IMAGE_TAG" "$IMAGE:$COMMIT_TAG" \
+    | gzip -1 \
+    | ssh "$DEPLOY_HOST" 'gunzip | docker load'
+else
+  echo -e "${GREEN}Pushing to $REGISTRY${NC}"
+  docker push "$IMAGE:$IMAGE_TAG"
+  docker push "$IMAGE:$COMMIT_TAG"
+  ssh "$DEPLOY_HOST" "cd $DEPLOY_PATH/deploy && docker compose pull"
+fi
+
+echo -e "${GREEN}Restarting on $DEPLOY_HOST${NC}"
+ssh "$DEPLOY_HOST" "cd $DEPLOY_PATH/deploy \
+  && IMAGE=$IMAGE docker compose up -d --remove-orphans \
+  && docker image prune -f >/dev/null \
+  && docker compose ps"
 
 echo -e "${YELLOW}Waiting for the health check...${NC}"
 state=unknown
-for _ in $(seq 1 20); do
+for _ in $(seq 1 24); do
   state="$(ssh "$DEPLOY_HOST" "docker inspect -f '{{.State.Health.Status}}' contact-sheet" 2>/dev/null || echo unknown)"
   echo "  $state"
   [ "$state" = "healthy" ] && break
@@ -48,7 +93,7 @@ for _ in $(seq 1 20); do
 done
 
 if [ "$state" != "healthy" ]; then
-  echo -e "${RED}The container is not healthy. Logs:${NC}" >&2
+  echo -e "${RED}The container is not healthy. Last 40 log lines:${NC}" >&2
   ssh "$DEPLOY_HOST" "docker logs --tail 40 contact-sheet" >&2
   exit 1
 fi

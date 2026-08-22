@@ -4,10 +4,16 @@ Contact Sheet runs on a DigitalOcean droplet at
 [sheet.holisticagency.com](https://sheet.holisticagency.com), beside two other
 applications that share the same host.
 
-The droplet **pulls, it never builds**. It holds 957 MB of memory and no swap,
-which is not enough for `next build`. The image is built on a laptop, pushed to
-the DigitalOcean registry, and pulled on the droplet. This is the same shape the
-`a-apps` platform on the same host uses, and the scripts follow theirs.
+The droplet **never builds**. It holds 957 MB of memory and no swap, which is
+not enough for `next build`. The image is built on a laptop and shipped to the
+droplet whole.
+
+It travels over the SSH connection that is already there, not through a
+registry. The DigitalOcean registry is on the Starter tier — one repository —
+and the `a-apps` stack on the same host already holds two, so it refuses a
+third. `docker save | gzip | ssh docker load` needs no subscription and no
+second account. The registry path is still in the script, one flag away, for
+the day that tier changes.
 
 ## One command
 
@@ -15,25 +21,28 @@ the DigitalOcean registry, and pulled on the droplet. This is the same shape the
 ./scripts/deploy.sh
 ```
 
-That builds the image, pushes two tags, connects to the droplet, pulls, restarts
-the container, and waits for the health check. Use `--no-build` to deploy a tag
-that is already in the registry.
+That builds the image, ships it over SSH, restarts the container and waits for
+the health check.
+
+| Flag | What it does |
+|---|---|
+| `--no-build` | Ships the image already built here. |
+| `--via registry` | Pushes to `registry.digitalocean.com/holisticagency` and pulls on the droplet instead. Needs a registry tier with room for a third repository. |
 
 ## The parts
 
 | Where | What |
 |---|---|
 | `Dockerfile` | Three stages. The last one carries the standalone server, the client bundles and `public/`, and nothing else. |
-| `.dockerignore` | Keeps `.env.local` and `data/` out of the image. Both would otherwise reach the registry. |
+| `.dockerignore` | Keeps `.env.local` and `data/` out of the image. Both would otherwise travel to the droplet inside a layer. |
 | `deploy/docker-compose.yml` | The droplet service. Joins the network the a-apps stack created. |
-| `deploy/.env.example` | The two variables the droplet needs. Copy to `deploy/.env` **on the droplet**. |
+| `deploy/.env.example` | The two variables the droplet may set. Copy to `deploy/.env` **on the droplet**. |
 | `deploy/Caddyfile.sheet` | The site block to append to `/opt/a-apps/deploy/Caddyfile`. |
-| `scripts/publish-image.sh` | Build and push. |
-| `scripts/deploy.sh` | Publish, then pull on the droplet. |
+| `scripts/deploy.sh` | Build, ship, restart, check. |
 
-## Two tags on every push
+## Two tags on every deploy
 
-`latest` is what the droplet pulls. The short commit hash is the tag you name
+`latest` is what the droplet runs. The short commit hash is the tag you name
 when you must go back:
 
 ```bash

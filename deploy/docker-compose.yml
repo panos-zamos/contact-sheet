@@ -1,12 +1,14 @@
-# Runs on the droplet at /opt/contact-sheet/deploy. The droplet pulls, it never
-# builds: 957 MB of memory and no swap cannot hold `next build`.
+# Runs on the droplet at /opt/contact-sheet/deploy. The droplet never builds:
+# 957 MB of memory and no swap cannot hold `next build`. The image arrives from
+# a laptop, either over SSH or from a registry. See scripts/deploy.sh.
 #
-#   cd /opt/contact-sheet/deploy && docker compose pull && docker compose up -d
+#   cd /opt/contact-sheet/deploy && docker compose up -d
 
 services:
   contact-sheet:
-    image: ${REGISTRY}/contact-sheet:${IMAGE_TAG:-latest}
-    pull_policy: always
+    # `contact-sheet` is a local image, loaded over SSH by scripts/deploy.sh.
+    # Set IMAGE to a registry path in .env to pull one instead.
+    image: ${IMAGE:-contact-sheet}:${IMAGE_TAG:-latest}
     container_name: contact-sheet
     environment:
       - PORT=3003

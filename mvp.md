@@ -289,16 +289,28 @@ Server routes, all under `/api`. The key never leaves the server.
 | Route | Does |
 |---|---|
 | `POST /api/session/key` | Accept the visitor's key into the session. Verify it with `GET /v1/credits`. Return the credit balance. |
-| `POST /api/nodes` | Body: `prompt`, optional `parentId`, optional `refImageId`, optional `seed`. Calls FLUX, writes the node, returns it. |
+| `POST /api/nodes` | Body: `prompt`, optional `parentId`, optional `refImageId`, optional `seed`. Writes the node and returns it. A worker sends it to FLUX. |
 | `GET /api/nodes` | The whole tree for the session. |
 | `GET /api/nodes/{id}/stream` | Server-sent events for one node: status, progress, preview, then the final node. |
 | `POST /api/uploads` | A reference image from the visitor. Stored like any other image. |
 | `GET /i/{imageId}` | The bytes. Long cache, immutable. The only image source the browser knows. |
 
-**Polling belongs to the server.** One poller per in-flight node, 500 ms, capped at
-the vendor's 24 concurrent, with exponential backoff on 429. The browser holds an
-SSE connection and never talks to Black Forest Labs. This keeps the key server-side,
-survives a page reload, and means one poll loop rather than one per open tab.
+**The work belongs to the server.** One worker per unfinished node, 500 ms, capped
+at the vendor's 24 concurrent, with exponential backoff. The browser holds an SSE
+connection and never talks to Black Forest Labs. This keeps the key server-side,
+survives a page reload, and means one loop rather than one per open tab.
+
+A worker owns both phases of a node. A node with no `polling_url` has not reached
+the vendor yet, so the worker sends it. A node with one is polled. The two phases
+answer a 429 in opposite ways, and Black Forest Labs states the rule: a 429 on
+submit creates no task, so the same body must go again, while a 429 on a poll
+leaves the task running, so a second submit would pay for a second render.
+
+**A transient failure is not an outcome.** The frame stays on the sheet as
+`Pending` and the worker keeps trying for ten minutes. Only a final answer from the
+vendor, such as a 400 or a moderation status, ends a frame. Concurrency is counted
+per key across a whole organisation, so a visitor's key can be at the ceiling
+because of work this app cannot see. A full queue must never destroy a version.
 
 Webhooks are the better answer and are deliberately not v1, because they need a
 public callback before anything works locally. The poller is behind an interface so

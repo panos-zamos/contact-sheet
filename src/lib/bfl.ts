@@ -9,7 +9,10 @@ export const MODEL = 'flux-2-pro';
 
 export interface CreateInput {
   prompt: string;
-  /** Measured: this takes inline base64 as a data URI, not a URL. */
+  /** Sent as an inline data URI. The API also fetches a public URL, and the
+   *  vendor prefers one, but neither URL we could offer works here: our images
+   *  are session private, and the vendor's own delivery URL dies in ten
+   *  minutes while a tree stays editable for the life of the session. */
   inputImage?: { mime: string; base64: string };
   seed?: number | null;
   width?: number;
@@ -27,7 +30,8 @@ export interface CreateResult {
 export interface PollResult {
   id: string;
   status: string;
-  /** Measured: always null so far. Read anyway, in case the vendor starts. */
+  /** Measured: a real number on the FLUX.1 line, always null on FLUX.2. The
+   *  interface draws a bar only when it is a number. See mvp.md section 4.1. */
   progress: number | null;
   preview: unknown;
   details: unknown;

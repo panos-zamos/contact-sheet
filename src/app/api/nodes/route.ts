@@ -1,7 +1,7 @@
 import { db, type NodeRow } from '@/lib/db';
 import { id } from '@/lib/ids';
 import { currentSession, ensureSession, keyFor } from '@/lib/session';
-import { ensurePoller } from '@/lib/poller';
+import { ensureWorker } from '@/lib/poller';
 import { readImage } from '@/lib/store';
 import * as bfl from '@/lib/bfl';
 
@@ -34,45 +34,32 @@ export async function POST(request: Request) {
   if (!key) return Response.json({ error: 'Enter your API key first.' }, { status: 401 });
 
   // An edit is a generation with a parent. One node type, one endpoint.
-  let inputImage: bfl.CreateInput['inputImage'];
-  let parent: NodeRow | undefined;
+  // These checks run here, not in the worker, so a bad parent is an answer to
+  // this request instead of a frame that fails a moment later.
   if (body.parentId) {
-    parent = db.prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
+    const parent = db.prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
       .get(body.parentId, sid) as NodeRow | undefined;
     if (!parent) return Response.json({ error: 'That frame is not on your sheet.' }, { status: 404 });
     if (!parent.image_id) {
       return Response.json({ error: 'That frame has no image to edit.' }, { status: 409 });
     }
-    const img = readImage(parent.image_id);
-    if (!img) return Response.json({ error: 'That image is no longer stored.' }, { status: 410 });
-    inputImage = { mime: img.row.mime, base64: img.bytes.toString('base64') };
+    if (!readImage(parent.image_id)) {
+      return Response.json({ error: 'That image is no longer stored.' }, { status: 410 });
+    }
   }
 
   const nodeId = id('n');
-  const now = Date.now();
   db.prepare(
     `INSERT INTO node (id, session_id, parent_id, prompt, upsample, model, seed, width, height,
                        status, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)`,
-  ).run(nodeId, sid, parent?.id ?? null, prompt, body.upsample ? 1 : 0, bfl.MODEL,
-        body.seed ?? null, body.width ?? null, body.height ?? null, now);
+  ).run(nodeId, sid, body.parentId ?? null, prompt, body.upsample ? 1 : 0, bfl.MODEL,
+        body.seed ?? null, body.width ?? null, body.height ?? null, Date.now());
 
-  try {
-    const created = await bfl.create(key, {
-      prompt, inputImage, seed: body.seed ?? null,
-      width: body.width, height: body.height, upsample: !!body.upsample,
-    });
-    db.prepare('UPDATE node SET task_id = ?, polling_url = ?, cost_credits = ? WHERE id = ?')
-      .run(created.id, created.polling_url, created.cost, nodeId);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    db.prepare("UPDATE node SET status = 'Error', error_detail = ?, finished_at = ? WHERE id = ?")
-      .run(detail, Date.now(), nodeId);
-    const failed = db.prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
-    return Response.json({ node: failed }, { status: 502 });
-  }
-
+  // The frame exists before the vendor knows about it. The worker sends it and
+  // keeps sending it while the failure is transient, because a full queue must
+  // never destroy a version. See mvp.md section 4.1.
   const row = db.prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
-  ensurePoller(row);
+  ensureWorker(row);
   return Response.json({ node: row }, { status: 201 });
 }

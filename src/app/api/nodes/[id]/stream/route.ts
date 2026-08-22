@@ -1,9 +1,9 @@
 import { db, TERMINAL, type NodeRow } from '@/lib/db';
 import { currentSession } from '@/lib/session';
-import { ensurePoller, handleFor, type NodeEvent } from '@/lib/poller';
+import { ensureWorker, type NodeEvent } from '@/lib/poller';
 
 /**
- * One SSE connection per open node. A reload re-attaches to a poller that is
+ * One SSE connection per open node. A reload re-attaches to a worker that is
  * already running (spec section 11 item 6) rather than starting a second one,
  * and a node that finished while the page was closed replays its final state
  * immediately and closes.
@@ -41,13 +41,10 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/nodes/[id]/stre
       send('state', node);
       if (TERMINAL.has(node.status)) { close(); return; }
 
-      const handle = ensurePoller(node) ?? handleFor(node.id);
-      if (!handle) {
-        // Not terminal, but not pollable either — no polling_url was stored.
-        send('failed', { nodeId: node.id, status: 'Error', detail: 'This frame never started.' });
-        close();
-        return;
-      }
+      // The node is not terminal, so a worker exists or is started here. It
+      // covers both phases: a frame with no polling_url is still being sent.
+      const handle = ensureWorker(node);
+      if (!handle) { close(); return; }
 
       const listener = (e: NodeEvent): void => {
         if (e.type === 'status') send('status', e);

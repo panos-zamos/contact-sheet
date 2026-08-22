@@ -73,16 +73,24 @@ if [ "$BUILD" -eq 1 ]; then
   docker build -t "$IMAGE:$IMAGE_TAG" -t "$IMAGE:$COMMIT_TAG" .
 fi
 
+# With --no-build the commit tag belongs to a commit that was never built, so
+# ship only what is really here.
+TAGS=("$IMAGE:$IMAGE_TAG")
+if docker image inspect "$IMAGE:$COMMIT_TAG" >/dev/null 2>&1; then
+  TAGS+=("$IMAGE:$COMMIT_TAG")
+else
+  echo -e "${YELLOW}No image tagged $COMMIT_TAG here. Shipping $IMAGE_TAG alone.${NC}"
+fi
+
 if [ "$VIA" = "ssh" ]; then
   echo -e "${GREEN}Shipping to $DEPLOY_HOST over SSH${NC}"
-  # Both tags travel in one archive, so the shared layers cross the wire once.
-  docker save "$IMAGE:$IMAGE_TAG" "$IMAGE:$COMMIT_TAG" \
+  # The tags travel in one archive, so the shared layers cross the wire once.
+  docker save "${TAGS[@]}" \
     | gzip -1 \
     | ssh "${SSH_OPTS[@]}" "$DEPLOY_HOST" 'gunzip | docker load'
 else
   echo -e "${GREEN}Pushing to $REGISTRY${NC}"
-  docker push "$IMAGE:$IMAGE_TAG"
-  docker push "$IMAGE:$COMMIT_TAG"
+  for t in "${TAGS[@]}"; do docker push "$t"; done
   remote "cd $DEPLOY_PATH/deploy && docker compose pull"
 fi
 

@@ -15,7 +15,7 @@ const MAX_BACKOFF_MS = 30_000;
 const GIVE_UP_MS = 10 * 60_000;
 
 export type NodeEvent =
-  | { type: 'status'; nodeId: string; status: NodeStatus; elapsedMs: number }
+  | { type: 'status'; nodeId: string; status: NodeStatus; progress: number | null; elapsedMs: number }
   | { type: 'done'; nodeId: string; node: NodeRow }
   | { type: 'failed'; nodeId: string; status: NodeStatus; detail: string | null };
 
@@ -26,6 +26,7 @@ interface Handle {
   sessionId: string;
   startedAt: number;
   status: NodeStatus;
+  progress: number | null;
   listeners: Set<Listener>;
   stop: () => void;
 }
@@ -81,6 +82,7 @@ export function ensurePoller(node: NodeRow): Handle | null {
     sessionId: node.session_id,
     startedAt: node.created_at,
     status: node.status,
+    progress: node.progress,
     listeners: new Set(),
     stop: () => {
       if (stopped) return;
@@ -120,10 +122,20 @@ export function ensurePoller(node: NodeRow): Handle | null {
       backoff = INTERVAL_MS;
       const status = r.status as NodeStatus;
 
-      if (status !== h.status) {
+      // progress moves on the FLUX.1 line and is always null on FLUX.2, so it
+      // is stored as it arrives and the interface draws a bar only when it is
+      // a real number. See mvp.md section 4.1.
+      if (r.progress !== h.progress) {
+        h.progress = r.progress;
+        db.prepare('UPDATE node SET progress = ? WHERE id = ?').run(r.progress, node.id);
+      }
+      if (status !== h.status || r.progress !== null) {
         h.status = status;
         if (status !== 'Ready') setStatus(node.id, status);
-        emit(h, { type: 'status', nodeId: node.id, status, elapsedMs: Date.now() - h.startedAt });
+        emit(h, {
+          type: 'status', nodeId: node.id, status,
+          progress: r.progress, elapsedMs: Date.now() - h.startedAt,
+        });
       }
 
       if (status === 'Ready') {

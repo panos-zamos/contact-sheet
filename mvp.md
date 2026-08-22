@@ -68,20 +68,31 @@ Pending → Reasoning → Generating → Ready
 
 The response also carries `progress` (a number) and `preview` (an object).
 
-> **Measured on 2026-08-21, and it changes this section.** Across three real
-> generations — 1 MP twice and 4 MP once, the last polled at 250 ms for 17
-> seconds — `progress` and `preview` were `null` on **every** poll, and the only
-> states that occurred were `Pending` and `Ready`. `Reasoning` and `Generating`
-> never appeared. See `scripts/probe-progress.sh`.
+> **Measured on 2026-08-21 and 2026-08-22. This changes the section, and the
+> first correction was too broad.**
 >
-> So there is no progress bar to build, and no preview to draw. A bar fed by a
-> permanently null field is exactly the dishonest spinner this section rejects,
-> and §9 forbids anything that moves without reporting real progress.
+> `progress` is real and it moves — but only on the FLUX.1 line. On `flux-dev`
+> it climbs 0.1 → 0.2 → … → 1 in ten steps across 18 seconds, and
+> `flux-pro-1.1` reports it too. On the FLUX.2 line it is always `null`:
+> `flux-2-pro` stayed null across 36 polls of a 17 second 4 MP job, and
+> `flux-2-flex` stayed null with `steps: 50`. So this is a property of the
+> model, not of our polling. See `scripts/probe-models.sh`.
 >
-> The honest interface for a running node is therefore **the state in words and
-> the elapsed time**, which is a real number the app owns. If the vendor starts
-> populating `progress`, the bar is a small addition — the poller already reads
-> the field.
+> `preview` was `null` on every poll of all five models tried. No request field
+> turns it on, and `get_result` takes no parameter but `id`. Treat it as a field
+> the API declares and does not yet populate.
+>
+> The states also collapse in practice. `Reasoning` and `Generating` never
+> appeared on any model. Every job went `Pending → Ready`, and `progress` even
+> returns to `null` on the final `Ready` poll.
+>
+> **So the rule is not "no progress bar". It is: draw the bar when, and only
+> when, a real number exists.** The node stores `progress` as nullable. A
+> non-null value draws the bar. A null value shows the state in words and the
+> elapsed time, which is a real number the app owns. On `flux-2-pro` today that
+> means no bar. The day Black Forest Labs turns the field on, or the day this
+> app offers a FLUX.1 model, the bar appears with no new code. That satisfies
+> §9 exactly: nothing moves that is not reporting real progress.
 
 The four terminal states below are unchanged and still carry the design weight,
 because they are what the interface has to explain.
@@ -299,8 +310,8 @@ One screen, two panels, and a bar.
 
 **The sheet (left, resizable).** The tree, drawn top-down. Each node is a
 thumbnail with a state. A generating node shows its state in words and the
-elapsed time. It shows no progress bar and no preview, because §4.1 measured both
-fields as always null. A moderated node shows a neutral card with
+elapsed time. It draws a progress bar only when the model actually reports a
+number, which on `flux-2-pro` is never — see §4.1. It never draws a preview. A moderated node shows a neutral card with
 the reason and an "edit the prompt" action. Siblings sit side by side, so a
 branch point is visible as a branch point. The selected node is outlined.
 

@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS node (
   task_id           TEXT,
   polling_url       TEXT,
   status            TEXT NOT NULL,
+  progress          REAL,
   cost_credits      REAL,
   error_detail      TEXT,
   image_id          TEXT REFERENCES image(id),
@@ -90,6 +91,8 @@ export interface NodeRow {
   task_id: string | null;
   polling_url: string | null;
   status: NodeStatus;
+  /** Null unless the model reports one. Only a non-null value draws a bar. */
+  progress: number | null;
   cost_credits: number | null;
   error_detail: string | null;
   image_id: string | null;

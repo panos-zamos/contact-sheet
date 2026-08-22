@@ -34,7 +34,12 @@ type Listener = (e: NodeEvent) => void;
 interface Handle {
   nodeId: string;
   sessionId: string;
+  /** When the frame was made. This is the age the visitor sees. */
   startedAt: number;
+  /** When this worker started. The give-up clock measures this, not the age,
+   *  so a frame resumed after a restart gets a full attempt instead of being
+   *  thrown away for having waited while nothing was running. */
+  workerStartedAt: number;
   status: NodeStatus;
   progress: number | null;
   detail: string | null;
@@ -42,6 +47,9 @@ interface Handle {
   stop: () => void;
 }
 
+/** `inFlight` counts requests at the vendor, not workers alive. A worker
+ *  sleeps between requests, so counting workers would stall every one of them
+ *  as soon as the twenty-fifth frame appeared, and none could ever finish. */
 interface Registry { handles: Map<string, Handle>; inFlight: number }
 
 // Survives hot reload, so a dev restart does not orphan a running worker.
@@ -119,6 +127,13 @@ async function submitOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
 /** One poll. Finishes the node when it reaches a terminal state. */
 async function pollOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   const r = await bfl.poll(key, row.polling_url!);
+
+  // The vendor answered, so a reason recorded while it did not is stale. This
+  // has to happen before any terminal write, which keeps whatever detail is
+  // there rather than replacing it.
+  if (row.error_detail !== null) {
+    db.prepare('UPDATE node SET error_detail = NULL WHERE id = ?').run(row.id);
+  }
   const status = r.status as NodeStatus;
 
   // progress moves on the FLUX.1 line and is always null on FLUX.2, so it
@@ -167,6 +182,7 @@ export function ensureWorker(node: NodeRow): Handle | null {
     nodeId: node.id,
     sessionId: node.session_id,
     startedAt: node.created_at,
+    workerStartedAt: Date.now(),
     status: node.status,
     progress: node.progress,
     detail: null,
@@ -176,18 +192,16 @@ export function ensureWorker(node: NodeRow): Handle | null {
       stopped = true;
       if (timer) clearTimeout(timer);
       reg.handles.delete(node.id);
-      reg.inFlight = Math.max(0, reg.inFlight - 1);
     },
   };
   reg.handles.set(node.id, h);
-  reg.inFlight += 1;
 
   let backoff = INTERVAL_MS;
 
   const tick = async (): Promise<void> => {
     if (stopped) return;
 
-    if (Date.now() - h.startedAt > GIVE_UP_MS) {
+    if (Date.now() - h.workerStartedAt > GIVE_UP_MS) {
       finish(h, 'Error', 'Gave up after ten minutes without a terminal status.');
       return;
     }
@@ -199,7 +213,7 @@ export function ensureWorker(node: NodeRow): Handle | null {
       return;
     }
     // Respect the documented per-key concurrency before spending a request.
-    if (reg.inFlight > MAX_IN_FLIGHT) {
+    if (reg.inFlight >= MAX_IN_FLIGHT) {
       timer = setTimeout(tick, INTERVAL_MS * 2);
       return;
     }
@@ -207,6 +221,7 @@ export function ensureWorker(node: NodeRow): Handle | null {
     const row = nodeRow(node.id);
     if (!row) { h.stop(); return; }
 
+    reg.inFlight += 1;
     try {
       if (row.polling_url) await pollOnce(h, row, key);
       else await submitOnce(h, row, key);
@@ -227,6 +242,8 @@ export function ensureWorker(node: NodeRow): Handle | null {
       if (h.detail !== message) { h.detail = message; emitStatus(h); }
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
       timer = setTimeout(tick, backoff);
+    } finally {
+      reg.inFlight = Math.max(0, reg.inFlight - 1);
     }
   };
 

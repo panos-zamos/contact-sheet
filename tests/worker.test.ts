@@ -144,6 +144,8 @@ describe('a full queue', () => {
 
     expect(row(node.id).status).toBe('Stored');
     expect(submitCount).toBe(1);
+    // The frame recovered, so the reason it was waiting must not survive on it.
+    expect(row(node.id).error_detail).toBeNull();
   });
 });
 
@@ -190,14 +192,43 @@ describe('an outcome the frame has to keep', () => {
 
   it('gives up after ten minutes rather than polling for ever', async () => {
     const sid = newSession();
-    const node = insertNode(sid, { createdAt: Date.now() - 10 * 60_000 - 1 });
+    const node = insertNode(sid);
+    polls = [() => jsonResponse({ status: 'Pending' })];
 
     start(node);
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 1000);
 
     expect(row(node.id).status).toBe('Error');
     expect(row(node.id).error_detail).toMatch(/ten minutes/);
-    expect(submitCount).toBe(0);
+    expect(submitCount).toBe(1);
+  });
+
+  it('gives a frame that waited through a restart a full attempt', async () => {
+    // The clock bounds this attempt, not the age of the frame. A visitor who
+    // returns an hour later and enters the key must get an image, not a frame
+    // thrown away for having waited while nothing was running.
+    const sid = newSession();
+    const node = insertNode(sid, { createdAt: Date.now() - 60 * 60_000 });
+
+    start(node);
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(row(node.id).status).toBe('Stored');
+    expect(submitCount).toBe(1);
+  });
+});
+
+describe('the concurrency ceiling', () => {
+  it('does not stall when more frames run than the ceiling allows', async () => {
+    // The ceiling counts requests at the vendor. Counting workers instead
+    // would stop all thirty of these, and then none could ever finish.
+    const sid = newSession();
+    const nodes = Array.from({ length: 30 }, () => insertNode(sid));
+    for (const n of nodes) start(n);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(nodes.every((n) => row(n.id).status === 'Stored')).toBe(true);
   });
 });
 

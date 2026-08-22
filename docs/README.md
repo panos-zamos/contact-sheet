@@ -4,6 +4,10 @@ Contact Sheet is a workspace for image generation where no version is ever lost.
 The product brief is [`../mvp.md`](../mvp.md). These documents describe the code
 that exists on 2026-08-22, and they mark clearly what the code does not do yet.
 
+It is live at **<https://sheet.holisticagency.com>**. The server is complete and
+the interface is not, so what answers there today is an API, not a product.
+[status-report.md](status-report.md) says where the weekend stands.
+
 | Document | Read it for |
 |---|---|
 | [architecture.md](architecture.md) | The parts of the system, how they fit, and why the shape is what it is |
@@ -11,6 +15,7 @@ that exists on 2026-08-22, and they mark clearly what the code does not do yet.
 | [flows.md](flows.md) | Sequence diagrams for every path a request can take |
 | [frontend-primer.md](frontend-primer.md) | React, Next.js and the browser, explained from a PHP background |
 | [deployment.md](deployment.md) | How the image is built, pushed and pulled, and what holds the state |
+| [status-report.md](status-report.md) | Where the weekend stands, what is blocked, and what happens next |
 
 Every document carries **info boxes** that look like this:
 
@@ -46,6 +51,7 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | `POST /api/nodes` and `GET /api/nodes` | `src/app/api/nodes/route.ts` | Built |
 | `GET /api/nodes/{id}/stream` (server-sent events) | `src/app/api/nodes/[id]/stream/route.ts` | Built |
 | `GET /i/{imageId}` | `src/app/i/[imageId]/route.ts` | Built |
+| `GET /api/health` | `src/app/api/health/route.ts` | Built. Opens SQLite, because the native module is what a standalone image gets wrong |
 | `POST /api/uploads` and the `ref_image_id` column | — | Planned. Cut from the weekend scope |
 | 24 hour eviction of images and sessions | — | Planned. `last_seen_at` is written, and nothing reads it |
 | Demo mode with a prepared tree | — | Planned |
@@ -80,7 +86,7 @@ scaffold. The page title in the browser tab still reads "Create Next App".
 | PostHog events from spec section 12 | Planned. The names are chosen, and nothing sends them |
 | Analytics host — PostHog Cloud, EU region, free tier | Planned. Self-hosting was investigated and rejected. The droplet has 526 MB free, and every self-hosted funnel product needs ClickHouse |
 | Consent banner, or none | **Undecided**. PostHog Cloud makes PostHog a processor. Spec section 12 calls the no-banner argument a design intent, not a legal conclusion, and asks for a check before launch |
-| Dockerfile, compose file, Caddy site block | Planned. Nothing exists |
+| Dockerfile, compose file, Caddy site block, deploy script | Built. Live on the droplet since 2026-08-22. See [deployment.md](deployment.md) |
 
 ### The section 11 gate
 
@@ -88,22 +94,22 @@ Spec section 11 says v1 is finished only when it is deployed. Current state:
 
 | # | Gate | Status |
 |---|---|---|
-| 1 | A visitor with a key generates an image | Server path proven live on 2026-08-21. No interface |
+| 1 | A visitor with a key generates an image | Server path proven on the deployed site on 2026-08-22. No interface |
 | 2 | That visitor edits it and gets a child | Server path proven live. No interface |
 | 3 | A second edit makes a sibling, and both survive | Server path proven live. No interface |
-| 4 | Every image still loads thirty minutes later | The architecture answers it. Nobody has run the clock |
+| 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
 | 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card |
 | 6 | A page reload restores the tree | `GET /api/nodes` and the stream route support it. No interface |
 | 7 | Demo mode works with no key | Not started |
 | 8 | Lighthouse accessibility 95, full keyboard operation | Not started |
-| 9 | Live at an HTTPS URL | Not started |
+| 9 | Live at an HTTPS URL | **Met.** <https://sheet.holisticagency.com>, Let's Encrypt certificate, and the README names it |
 
 ---
 
 ## Provenance
 
-These documents describe the working tree at commit `c4456d7`, "Cover the
-migration and make the counter safe to hydrate", on 2026-08-22. The reasoning
+These documents describe the working tree at commit `7f3f2b1`, "Send the compose
+file with every deploy", on 2026-08-22. The reasoning
 behind every commit is in `.agents/trace/trace-1.jsonl`.
 
 ## How to run it
@@ -120,8 +126,8 @@ The app needs no environment variable to start. The visitor brings the Black
 Forest Labs key through the interface, and the server holds it in memory only.
 
 One variable matters for deployment. `DATA_DIR` sets where the SQLite file and
-the image directory live, and it defaults to `./data`. The Docker work will
-point it at the mounted volume. `vitest.config.mts` already uses it to give
+the image directory live, and it defaults to `./data`. The container sets it to
+`/app/data`, which is the mounted volume. `vitest.config.mts` already uses it to give
 every test run a fresh database in a temporary directory.
 
 `.env.local` holds a `BFL_API_KEY`. No file under `src/` reads it. It exists

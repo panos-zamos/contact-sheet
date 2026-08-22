@@ -78,8 +78,10 @@ else
 fi
 
 echo -e "${GREEN}Restarting on $DEPLOY_HOST${NC}"
+# No --remove-orphans. A one service stack has no orphan to remove, and the
+# flag deletes every container Compose believes belongs to this project.
 ssh "$DEPLOY_HOST" "cd $DEPLOY_PATH/deploy \
-  && IMAGE=$IMAGE docker compose up -d --remove-orphans \
+  && IMAGE=$IMAGE docker compose up -d \
   && docker image prune -f >/dev/null \
   && docker compose ps"
 

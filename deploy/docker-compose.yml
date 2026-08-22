@@ -4,6 +4,13 @@
 #
 #   cd /opt/contact-sheet/deploy && docker compose up -d
 
+# The project name, set here and not left to Compose. Compose names a project
+# after its directory, and the a-apps stack also lives in a directory called
+# `deploy`. Two stacks sharing one project name is not a cosmetic problem: a
+# `docker compose up --remove-orphans` in either directory deletes the other
+# stack's containers, which is exactly what happened on the first deploy.
+name: contact-sheet
+
 services:
   contact-sheet:
     # `contact-sheet` is a local image, loaded over SSH by scripts/deploy.sh.

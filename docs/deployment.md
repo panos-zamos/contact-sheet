@@ -51,6 +51,29 @@ cd /opt/contact-sheet/deploy
 IMAGE_TAG=<commit> docker compose up -d
 ```
 
+## Two stacks on one host
+
+The `a-apps` platform runs on the same droplet and owns the Caddy container that
+holds ports 80 and 443. Contact Sheet is a separate Compose stack that joins the
+network that stack already made. Two rules keep them apart:
+
+1. **The project name is set in the compose file** (`name: contact-sheet`).
+   Compose otherwise names a project after its directory, and both stacks live
+   in a directory called `deploy`. Sharing a project name is not cosmetic: the
+   first deploy ran `docker compose up --remove-orphans`, Compose read the
+   a-apps containers as orphans of this project, and deleted all three. The
+   site was down for about ninety seconds.
+2. **`scripts/deploy.sh` does not pass `--remove-orphans`.** A one service
+   stack has no orphan to remove, so the flag can only do harm.
+
+Two cautions about the a-apps stack, found while deploying and not fixed here:
+
+- Its registry credentials on the droplet have expired. `docker compose pull`
+  answers 401, so `up -d` fails unless you add `--pull never`. The images are
+  still on the host.
+- The DigitalOcean registry is on the Starter tier, which allows one repository
+  and holds two, so nothing can be pushed to it at all.
+
 ## State
 
 Everything that must survive a new image is in `/opt/contact-sheet/data` on the

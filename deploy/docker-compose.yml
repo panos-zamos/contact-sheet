@@ -1,0 +1,43 @@
+# Runs on the droplet at /opt/contact-sheet/deploy. The droplet pulls, it never
+# builds: 957 MB of memory and no swap cannot hold `next build`.
+#
+#   cd /opt/contact-sheet/deploy && docker compose pull && docker compose up -d
+
+services:
+  contact-sheet:
+    image: ${REGISTRY}/contact-sheet:${IMAGE_TAG:-latest}
+    pull_policy: always
+    container_name: contact-sheet
+    environment:
+      - PORT=3003
+      - DATA_DIR=/app/data
+      # A cap on the JavaScript heap, not on the container. The droplet has no
+      # swap, so a container the kernel kills takes its chances with whichever
+      # process the kernel picks. A heap limit fails inside this process alone.
+      - NODE_OPTIONS=--max-old-space-size=320
+    volumes:
+      # The database and every stored image. This is the only state that must
+      # survive a new image, so it is a host directory, not a named volume:
+      # `docker compose down -v` cannot reach it and a backup is a `cp`.
+      - ../data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      # The image carries no curl and no wget. Node itself is the check, and
+      # /api/health opens SQLite, which is the part most likely to be wrong.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      a-apps-network:
+        aliases:
+          - contact-sheet
+
+networks:
+  # Caddy owns ports 80 and 443 and lives in the a-apps stack, so this app joins
+  # the network that stack already created rather than starting a second proxy.
+  # The name carries the `deploy_` prefix Compose gave it from its directory.
+  a-apps-network:
+    external: true
+    name: deploy_a-apps-network

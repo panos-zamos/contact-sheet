@@ -1,0 +1,129 @@
+# Contact Sheet — architecture documentation
+
+Contact Sheet is a workspace for image generation where no version is ever lost.
+The product brief is [`../mvp.md`](../mvp.md). These documents describe the code
+that exists on 2026-08-22, and they mark clearly what the code does not do yet.
+
+| Document | Read it for |
+|---|---|
+| [architecture.md](architecture.md) | The parts of the system, how they fit, and why the shape is what it is |
+| [data-model.md](data-model.md) | The SQLite schema, the node state machine, and the tree |
+| [flows.md](flows.md) | Sequence diagrams for every path a request can take |
+| [frontend-primer.md](frontend-primer.md) | React, Next.js and the browser, explained from a PHP background |
+| [deployment.md](deployment.md) | How the image is built, pushed and pulled, and what holds the state |
+
+Every document carries **info boxes** that look like this:
+
+> **ℹ️ Frontend note — what an info box is**
+>
+> A short explanation of a React, Next.js or browser idea that the surrounding
+> paragraph takes for granted. Skip the box if you already know the idea.
+
+[frontend-primer.md](frontend-primer.md) uses a second marker, **🐘 From PHP**,
+for a box that compares the frontend idea against how the same job works in PHP.
+
+---
+
+## Status
+
+**This table is the single source of truth for status.** The other documents
+describe how a thing works. They do not repeat whether it exists. Three buckets:
+
+- **Built** — the code exists and the tests or a live run cover it.
+- **Planned** — the design is settled, and nobody has written the code.
+- **Undecided** — the code cannot start, because a choice is open.
+
+### Server
+
+| Part | File | Status |
+|---|---|---|
+| SQLite schema, WAL mode, column migration | `src/lib/db.ts` | Built |
+| Session cookie and in-memory key map | `src/lib/session.ts` | Built |
+| Black Forest Labs client | `src/lib/bfl.ts` | Built |
+| Image store on disk, JPEG and PNG size reader | `src/lib/store.ts` | Built |
+| Worker: submit, poll, back off, resume | `src/lib/poller.ts` | Built |
+| `POST /api/session/key` | `src/app/api/session/key/route.ts` | Built |
+| `POST /api/nodes` and `GET /api/nodes` | `src/app/api/nodes/route.ts` | Built |
+| `GET /api/nodes/{id}/stream` (server-sent events) | `src/app/api/nodes/[id]/stream/route.ts` | Built |
+| `GET /i/{imageId}` | `src/app/i/[imageId]/route.ts` | Built |
+| `POST /api/uploads` and the `ref_image_id` column | — | Planned. Cut from the weekend scope |
+| 24 hour eviction of images and sessions | — | Planned. `last_seen_at` is written, and nothing reads it |
+| Demo mode with a prepared tree | — | Planned |
+
+### Browser
+
+| Part | File | Status |
+|---|---|---|
+| Elapsed-time counter (`useElapsed`) | `src/lib/elapsed.ts` | Built. **The only React in the repository** |
+| The sheet — the tree of frames | — | Planned |
+| The stage — the selected image and its facts | — | Planned |
+| The bar — prompt field and generate button | — | Planned |
+| `Edit this` and `Vary this` actions | — | Planned. The server already accepts a parent and a seed |
+| Download button | — | Planned |
+| Key entry and credit balance | — | Planned. The route exists |
+| Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned |
+| Visual direction: Darkroom / Archive / Instrument | `design/` | **Undecided** — three directions drawn, none chosen |
+| Tree shape: top-down, outline, or outline with branch marks | `design/TreeShapes.dc.html` | **Undecided** — three shapes drawn, with the trade-offs and a recommendation |
+
+`src/app/page.tsx` and `src/app/layout.tsx` are still the `create-next-app`
+scaffold. The page title in the browser tab still reads "Create Next App".
+
+### Around the code
+
+| Part | Status |
+|---|---|
+| Test suite — 39 cases over the client, the store and the worker | Built. All 39 pass on 2026-08-22 |
+| CI — type check, lint, test, build | Built (`.github/workflows/ci.yml`) |
+| Interface design — six artboards | Built (`design/*.dc.html`) |
+| API probe scripts | Built (`scripts/probe-*.sh`) |
+| Provenance trace | Built (`.agents/trace/trace-1.jsonl`) |
+| PostHog events from spec section 12 | Planned. The names are chosen, and nothing sends them |
+| Analytics host — PostHog Cloud, EU region, free tier | Planned. Self-hosting was investigated and rejected. The droplet has 526 MB free, and every self-hosted funnel product needs ClickHouse |
+| Consent banner, or none | **Undecided**. PostHog Cloud makes PostHog a processor. Spec section 12 calls the no-banner argument a design intent, not a legal conclusion, and asks for a check before launch |
+| Dockerfile, compose file, Caddy site block | Planned. Nothing exists |
+
+### The section 11 gate
+
+Spec section 11 says v1 is finished only when it is deployed. Current state:
+
+| # | Gate | Status |
+|---|---|---|
+| 1 | A visitor with a key generates an image | Server path proven live on 2026-08-21. No interface |
+| 2 | That visitor edits it and gets a child | Server path proven live. No interface |
+| 3 | A second edit makes a sibling, and both survive | Server path proven live. No interface |
+| 4 | Every image still loads thirty minutes later | The architecture answers it. Nobody has run the clock |
+| 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card |
+| 6 | A page reload restores the tree | `GET /api/nodes` and the stream route support it. No interface |
+| 7 | Demo mode works with no key | Not started |
+| 8 | Lighthouse accessibility 95, full keyboard operation | Not started |
+| 9 | Live at an HTTPS URL | Not started |
+
+---
+
+## Provenance
+
+These documents describe the working tree at commit `c4456d7`, "Cover the
+migration and make the counter safe to hydrate", on 2026-08-22. The reasoning
+behind every commit is in `.agents/trace/trace-1.jsonl`.
+
+## How to run it
+
+```bash
+npm run dev      # development server on port 3000
+npm test         # 39 cases, each run gets a fresh database in a temp directory
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+The app needs no environment variable to start. The visitor brings the Black
+Forest Labs key through the interface, and the server holds it in memory only.
+
+One variable matters for deployment. `DATA_DIR` sets where the SQLite file and
+the image directory live, and it defaults to `./data`. The Docker work will
+point it at the mounted volume. `vitest.config.mts` already uses it to give
+every test run a fresh database in a temporary directory.
+
+`.env.local` holds a `BFL_API_KEY`. No file under `src/` reads it. It exists
+only for the probe scripts in `scripts/`, which call the vendor API directly.
+The server never has a key of its own.

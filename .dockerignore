@@ -1,0 +1,30 @@
+# The build context is the whole repository, so everything the image must never
+# carry is named here. The first two entries are the ones that matter: the API
+# key and the images and database from local runs would otherwise travel into a
+# layer and up to the registry.
+.env
+.env.local
+.env*.local
+data/
+
+.git/
+.github/
+node_modules/
+.next/
+out/
+build/
+
+# Nothing below is read at build time or at run time.
+.agents/
+backups/
+design/
+docs/
+scripts/
+tests/
+vitest.config.mts
+*.md
+!README.md
+tsconfig.tsbuildinfo
+npm-debug.log*
+*.log
+.DS_Store

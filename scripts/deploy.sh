@@ -34,6 +34,15 @@ IMAGE_TAG="${IMAGE_TAG:-latest}"
 BUILD=1
 VIA=ssh
 
+# Every call below shares one connection. A deploy that opened a new one each
+# time tripped the default MaxStartups on the droplet and was refused for a few
+# minutes, in the middle of a deploy.
+SSH_CTL="/tmp/cs-deploy-$$.sock"
+SSH_OPTS=(-o ControlMaster=auto -o "ControlPath=$SSH_CTL" -o ControlPersist=120)
+on_exit() { ssh "${SSH_OPTS[@]}" -O exit "$DEPLOY_HOST" >/dev/null 2>&1 || true; }
+trap on_exit EXIT
+remote() { ssh "${SSH_OPTS[@]}" "$DEPLOY_HOST" "$@"; }
+
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-build) BUILD=0 ;;
@@ -69,34 +78,33 @@ if [ "$VIA" = "ssh" ]; then
   # Both tags travel in one archive, so the shared layers cross the wire once.
   docker save "$IMAGE:$IMAGE_TAG" "$IMAGE:$COMMIT_TAG" \
     | gzip -1 \
-    | ssh "$DEPLOY_HOST" 'gunzip | docker load'
+    | ssh "${SSH_OPTS[@]}" "$DEPLOY_HOST" 'gunzip | docker load'
 else
   echo -e "${GREEN}Pushing to $REGISTRY${NC}"
   docker push "$IMAGE:$IMAGE_TAG"
   docker push "$IMAGE:$COMMIT_TAG"
-  ssh "$DEPLOY_HOST" "cd $DEPLOY_PATH/deploy && docker compose pull"
+  remote "cd $DEPLOY_PATH/deploy && docker compose pull"
 fi
 
 echo -e "${GREEN}Restarting on $DEPLOY_HOST${NC}"
 # No --remove-orphans. A one service stack has no orphan to remove, and the
 # flag deletes every container Compose believes belongs to this project.
-ssh "$DEPLOY_HOST" "cd $DEPLOY_PATH/deploy \
+remote "cd $DEPLOY_PATH/deploy \
   && IMAGE=$IMAGE docker compose up -d \
   && docker image prune -f >/dev/null \
   && docker compose ps"
 
 echo -e "${YELLOW}Waiting for the health check...${NC}"
-state=unknown
-for _ in $(seq 1 24); do
-  state="$(ssh "$DEPLOY_HOST" "docker inspect -f '{{.State.Health.Status}}' contact-sheet" 2>/dev/null || echo unknown)"
-  echo "  $state"
-  [ "$state" = "healthy" ] && break
-  sleep 5
-done
-
-if [ "$state" != "healthy" ]; then
+# The whole wait runs inside one remote shell, not one connection per reading.
+if ! remote 'for i in $(seq 1 24); do
+      s=$(docker inspect -f "{{.State.Health.Status}}" contact-sheet 2>/dev/null || echo unknown)
+      echo "  $s"
+      [ "$s" = healthy ] && exit 0
+      sleep 5
+    done
+    exit 1'; then
   echo -e "${RED}The container is not healthy. Last 40 log lines:${NC}" >&2
-  ssh "$DEPLOY_HOST" "docker logs --tail 40 contact-sheet" >&2
+  remote "docker logs --tail 40 contact-sheet" >&2
   exit 1
 fi
 

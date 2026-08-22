@@ -263,6 +263,8 @@ node
   status        text                  -- the BFL enum, plus "Stored"
   progress      real null
   cost_credits  real null
+  input_mp      real null            -- megapixels billed in and out. Both
+  output_mp     real null            -- arrive with the POST, before the image
   error_detail  text null
   image_id      text null → image.id
   created_at    timestamp
@@ -277,6 +279,13 @@ image
   height        integer
   created_at    timestamp
 ```
+
+`input_mp` is zero on a generation, so a value above zero on an edit is proof
+from the vendor's side that the parent image reached the model. With
+`output_mp` it also explains the price: [pro] charges 3 credits for the first
+megapixel out, 1.5 for each one after it, and 1.5 for each megapixel in, with
+one megapixel as the smallest unit. A 0.25 megapixel edit therefore costs the
+same 4.5 credits as a full one.
 
 The tree is `node.parent_id`. Nothing is deleted, so a branch never disappears.
 `status` carries one value the API does not have — `Stored` — which means `Ready`
@@ -323,7 +332,16 @@ One screen, two panels, and a bar.
 **The sheet (left, resizable).** The tree, drawn top-down. Each node is a
 thumbnail with a state. A generating node shows its state in words and the
 elapsed time. It draws a progress bar only when the model actually reports a
-number, which on `flux-2-pro` is never — see §4.1. It never draws a preview. A moderated node shows a neutral card with
+number, which on `flux-2-pro` is never — see §4.1. It never draws a preview.
+
+**The elapsed time is counted in the browser, at ten frames a second.** Because
+`flux-2-pro` reports no progress, this number is the only honest moving thing on
+the card, and it has to move smoothly. A number driven by server events would
+step every half second and stand still between the steps. The clock still
+belongs to the server: a browser clock can be minutes wrong, so the browser
+anchors to the `elapsedMs` the server sends and counts from there.
+
+A moderated node shows a neutral card with
 the reason and an "edit the prompt" action. Siblings sit side by side, so a
 branch point is visible as a branch point. The selected node is outlined.
 

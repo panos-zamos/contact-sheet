@@ -24,7 +24,11 @@ export interface CreateInput {
 export interface CreateResult {
   id: string;
   polling_url: string;
+  /** All three arrive with the POST, before the image does. Cost is in
+   *  credits, and one credit is one US cent. */
   cost: number | null;
+  inputMp: number | null;
+  outputMp: number | null;
 }
 
 export interface PollResult {
@@ -90,10 +94,16 @@ export async function create(key: string, input: CreateInput): Promise<CreateRes
   if (input.height) body.height = input.height;
 
   const res = (await call(key, `/${MODEL}`, { method: 'POST', body: JSON.stringify(body) })) as {
-    id?: string; polling_url?: string; cost?: number;
+    id?: string; polling_url?: string; cost?: number; input_mp?: number; output_mp?: number;
   };
   if (!res.id || !res.polling_url) throw new BflError('No polling_url returned', 502, false);
-  return { id: res.id, polling_url: res.polling_url, cost: res.cost ?? null };
+  return {
+    id: res.id,
+    polling_url: res.polling_url,
+    cost: res.cost ?? null,
+    inputMp: res.input_mp ?? null,
+    outputMp: res.output_mp ?? null,
+  };
 }
 
 export async function poll(key: string, pollingUrl: string): Promise<PollResult> {

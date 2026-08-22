@@ -18,7 +18,11 @@ import { imageRow, storeImage } from '@/lib/store';
 import { ensureWorker, resumeSession, type NodeEvent } from '@/lib/poller';
 import { insertNode, jpegBytes, jsonResponse, newSession, pngBytes, row } from './helpers';
 
-const CREATED = { id: 'task-1', polling_url: 'https://api.bfl.ai/v1/get_result?id=task-1', cost: 3 };
+const CREATED = {
+  id: 'task-1', polling_url: 'https://api.bfl.ai/v1/get_result?id=task-1',
+  cost: 3, input_mp: 0, output_mp: 1,
+};
+const CREATED_EDIT = { ...CREATED, cost: 4.5, input_mp: 1, output_mp: 1 };
 const READY = {
   id: 'task-1', status: 'Ready',
   result: { sample: 'https://delivery.example/1.png', prompt: 'the long version', seed: 42 },
@@ -85,6 +89,8 @@ describe('the happy path', () => {
     expect(r.status).toBe('Stored');
     expect(r.task_id).toBe('task-1');
     expect(r.cost_credits).toBe(3);
+    expect(r.input_mp).toBe(0);
+    expect(r.output_mp).toBe(1);
     expect(r.image_id).not.toBeNull();
     expect(r.effective_prompt).toBe('the long version');
     expect(r.seed).toBe(42);
@@ -262,12 +268,16 @@ describe('an edit', () => {
   it('sends the parent image inline, because our images are never public', async () => {
     const sid = newSession();
     const node = insertNode(sid, { parentId: storedParent(sid), prompt: 'make it blue' });
+    submits = [() => jsonResponse(CREATED_EDIT)];
 
     start(node);
     await vi.advanceTimersByTimeAsync(3000);
 
     expect(row(node.id).status).toBe('Stored');
     expect(submitBodies()[0].input_image).toMatch(/^data:image\/jpeg;base64,/);
+    // The vendor billed for an input image, which is the only proof from its
+    // side that the bytes arrived and were used.
+    expect(row(node.id).input_mp).toBeGreaterThan(0);
   });
 
   it('ends the frame when the parent image is gone, rather than retrying for ever', async () => {

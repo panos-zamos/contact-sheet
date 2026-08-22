@@ -117,9 +117,10 @@ async function submitOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   });
 
   db.prepare(
-    `UPDATE node SET task_id = ?, polling_url = ?, cost_credits = ?, error_detail = NULL
+    `UPDATE node SET task_id = ?, polling_url = ?, cost_credits = ?,
+                     input_mp = ?, output_mp = ?, error_detail = NULL
      WHERE id = ?`,
-  ).run(created.id, created.polling_url, created.cost, row.id);
+  ).run(created.id, created.polling_url, created.cost, created.inputMp, created.outputMp, row.id);
 
   if (h.detail !== null) { h.detail = null; emitStatus(h); }
 }

@@ -3,6 +3,17 @@ import path from 'node:path';
 import { db, IMAGE_DIR, type ImageRow } from './db';
 import { id } from './ids';
 
+/**
+ * The image directory is a data volume, not part of the build. Turbopack
+ * cannot see that: a filesystem path it cannot resolve at build time makes it
+ * trace the whole project into the server output, which is source and public
+ * files this app never reads. The marker below tells it to leave these two
+ * calls alone. Nothing about them is static — the name is a row id.
+ */
+function imagePath(rel: string): string {
+  return path.join(/*turbopackIgnore: true*/ IMAGE_DIR, rel);
+}
+
 /** Reads pixel dimensions from a JPEG or PNG header. Null when unrecognised. */
 function dimensions(buf: Buffer): { width: number; height: number } | null {
   if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
@@ -32,7 +43,7 @@ export function storeImage(sessionId: string, bytes: Buffer, mime: string): stri
   const imageId = id('i');
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const rel = `${imageId}.${ext}`;
-  fs.writeFileSync(path.join(IMAGE_DIR, rel), bytes);
+  fs.writeFileSync(imagePath(rel), bytes);
 
   const dim = dimensions(bytes);
   db.prepare(
@@ -51,7 +62,7 @@ export function readImage(imageId: string): { row: ImageRow; bytes: Buffer } | n
   const row = imageRow(imageId);
   if (!row) return null;
   try {
-    return { row, bytes: fs.readFileSync(path.join(IMAGE_DIR, row.path)) };
+    return { row, bytes: fs.readFileSync(imagePath(row.path)) };
   } catch {
     return null;
   }

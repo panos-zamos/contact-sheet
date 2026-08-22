@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS node (
   status            TEXT NOT NULL,
   progress          REAL,
   cost_credits      REAL,
+  input_mp          REAL,
+  output_mp         REAL,
   error_detail      TEXT,
   image_id          TEXT REFERENCES image(id),
   created_at        INTEGER NOT NULL,
@@ -51,12 +53,34 @@ CREATE INDEX IF NOT EXISTS node_parent  ON node(parent_id);
 CREATE INDEX IF NOT EXISTS image_session ON image(session_id);
 `;
 
+/**
+ * Columns added after a database was first written. `CREATE TABLE IF NOT
+ * EXISTS` leaves an existing table alone, so a column added to the schema
+ * above never appears on a database that predates it. Adding one here makes
+ * that happen once, in order, and never twice.
+ */
+const ADDED_COLUMNS: ReadonlyArray<readonly [string, string, string]> = [
+  ['node', 'progress', 'REAL'],
+  ['node', 'input_mp', 'REAL'],
+  ['node', 'output_mp', 'REAL'],
+];
+
+function migrate(db: Database.Database): void {
+  for (const [table, column, type] of ADDED_COLUMNS) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+    if (!columns.some((c) => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
+  }
+}
+
 function open(): Database.Database {
   fs.mkdirSync(IMAGE_DIR, { recursive: true });
   const db = new Database(path.join(DATA_DIR, 'contact-sheet.sqlite'));
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 
@@ -94,6 +118,11 @@ export interface NodeRow {
   /** Null unless the model reports one. Only a non-null value draws a bar. */
   progress: number | null;
   cost_credits: number | null;
+  /** Megapixels the vendor billed, in and out. `input_mp` is zero on a
+   *  generation, so a non-zero value on an edit is the proof that the parent
+   *  image reached the model. */
+  input_mp: number | null;
+  output_mp: number | null;
   error_detail: string | null;
   image_id: string | null;
   created_at: number;

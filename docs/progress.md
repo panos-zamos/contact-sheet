@@ -235,7 +235,7 @@ issue each, one at a time.
 **One contradiction was found and fixed.** This file still said gate 8 waited for
 a deploy, while `docs/README.md` said Lighthouse scored 100 on the deployed site.
 The live `build` meta tag settles it — the deployed image is `43d3648`, and the
-only commit after it changes one documentation file.
+commits after it change documentation only.
 
 **`docs/status-report.md` stays as it is.** Issue #10 asks for that, the file
 already names itself as two dated snapshots, and it states that neither is

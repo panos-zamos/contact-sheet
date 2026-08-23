@@ -42,9 +42,9 @@ behind it.
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
 | 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Done** 2026-08-23. Gates 2 and 3 are met on this machine |
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | **Done** 2026-08-23. Gate 5 is met against a fixture row, and no live moderated generation exists |
-| — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 1, 2, 3, 5, 6, 9 on the deployed site | Not started |
-| 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | Not started |
-| 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | Not started |
+| — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 9 | **Done** 2026-08-23. The interface is live. Gates 1, 2, 3, 5 and 6 need a key on the deployed site and are not seen there yet |
+| 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | **Cut** 2026-08-23. It closes no gate, and the column browser answers the question it was for |
+| 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | Next. It took the hour that #7 gave back |
 | 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | Not started |
 | 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | Not started |
 
@@ -191,6 +191,40 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
 
 ---
+
+### 2026-08-23 — the deploy
+
+The interface is live. <https://sheet.holisticagency.com> served the
+`create-next-app` scaffold for a day and a half, and it now serves the column
+browser. Gate 9 is true in the spirit as well as the letter.
+
+**The two deploy-script defects were fixed first, and proved without a
+droplet.** A `PATH` stub of `ssh`, `scp` and `docker` caught the composed remote
+command, and real Compose v2.21.0 confirmed that a command-line `IMAGE_TAG`
+beats the `IMAGE_TAG=latest` in the droplet `.env`. `--via` with no value now
+prints why it stops.
+
+**The image was run here before it was shipped.** Built from the working tree,
+started with the compose environment, and checked with the compose health
+command word for word: `/api/health` answered `{"ok":true}`, `/api/nodes`
+answered, the title was `Contact Sheet`, and SQLite made its WAL in the volume.
+The deploy then ran with `--no-build`, so the bytes that were checked are the
+bytes that shipped. 294 MB in the image, about 110 MB over the wire.
+
+**Nothing else on the droplet moved.** `a-apps-caddy`, `a-apps-projects` and
+`a-apps-todo-list` were up 22 and 30 hours before the deploy and are up after
+it. The apex answers 200. No `--remove-orphans`, and no Caddyfile was touched.
+
+**One risk was closed on the way.** `public/` is copied whole into the image and
+everything in it is served at the site root. An axe-core build sat there twice
+during the accessibility work of slice 5, and a deploy in that window would have
+published 580 KB at the root of the live site. `.gitignore` and `.dockerignore`
+now catch it.
+
+**What the deploy did not prove.** Gates 1, 2, 3, 5 and 6 all need a Black
+Forest Labs key in the key panel of the deployed site. The code that met them
+here is the code that is live, and that is not the same as seeing them there.
+One generation and one moderated prompt on the live site closes all five.
 
 ### 2026-08-23 — slice 6, the held states
 
@@ -729,16 +763,28 @@ first and fails there, which proves it covers the defect and not the fix.
    in flight throttles another whose key has nothing outstanding at the vendor.
    Keying the counter by session would match the documented limit. **Logged, not
    fixed.**
-4. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
-   remote command passes `IMAGE` alone, so Compose falls back to `latest` from
-   the droplet `.env`. `IMAGE_TAG=v2 ./scripts/deploy.sh` builds and ships `v2`,
-   then starts a stale `latest` and reports success. This matters at slice 9.
-5. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
-   `shift` fails under `set -e` before the usage message can print.
+4. **A rollback tag is not sticky.** After `IMAGE_TAG=v2 ./scripts/deploy.sh`
+   the droplet runs v2, but its `.env` still pins `latest` and nothing moves
+   that tag. A later bare `docker compose up -d` on the droplet returns the site
+   to the stale image and says nothing. Same class as the defect below it, which
+   is fixed: it succeeds while doing the wrong thing. **Needs a decision** —
+   accept that a rollback is a second deploy from the laptop, or tag `latest`
+   remotely.
+5. **`docker image prune -f` in `scripts/deploy.sh` is host-wide.** A per-app
+   deploy script prunes every dangling image on a droplet it shares with
+   a-apps. Harmless today, because nothing is built there.
+6. **The Dockerfile toolchain layer is dead and its comment is false.** npm 11
+   blocks install scripts, so `node-gyp` never runs and `better-sqlite3` loads
+   its own prebuilt binary. If a future pairing ships no matching prebuild, the
+   build passes clean and the container fails its health check.
+   [#14](https://github.com/panos-zamos/contact-sheet/issues/14).
 
-The last two are recorded on issue
-[#9](https://github.com/panos-zamos/contact-sheet/issues/9), which is the slice
-that deploys and can prove the fix.
+The two deploy-script defects that were here are **fixed on 2026-08-23** in
+`30a07aa` and `dafcb3e`, and recorded on
+[#11](https://github.com/panos-zamos/contact-sheet/issues/11). The `IMAGE_TAG`
+fault was worse than it was written: the registry arm carried it on its `pull`
+as well, where a bare `docker compose pull` resolves to `contact-sheet:latest`
+on Docker Hub and a public image of that name pulls with no error.
 
 The third defect, the give-up clock in `src/lib/poller.ts`, is fixed — see the
 log entry below.

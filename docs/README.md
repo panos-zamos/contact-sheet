@@ -4,8 +4,9 @@ Contact Sheet is a workspace for image generation where no version is ever lost.
 The product brief is [`../mvp.md`](../mvp.md). These documents describe the code
 that exists on 2026-08-23, and they mark clearly what the code does not do yet.
 
-It is live at **<https://sheet.holisticagency.com>**. The server is complete and
-the interface is not, so what answers there today is an API, not a product.
+It is live at **<https://sheet.holisticagency.com>**, and since 2026-08-23 the
+page there is the product and not the scaffold. What is missing is demo mode,
+so a visitor with no key still sees an empty sheet.
 [progress.md](progress.md) says where the work stands.
 
 | Document | Read it for |
@@ -95,33 +96,39 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 | PostHog events from spec section 12 | Planned. The names are chosen, and nothing sends them |
 | Analytics host — PostHog Cloud, EU region, free tier | Planned. Self-hosting was investigated and rejected. The droplet has 526 MB free, and every self-hosted funnel product needs ClickHouse |
 | Consent banner, or none | **Undecided**. PostHog Cloud makes PostHog a processor. Spec section 12 calls the no-banner argument a design intent, not a legal conclusion, and asks for a check before launch |
-| Dockerfile, compose file, Caddy site block, deploy script | Built. Live on the droplet since 2026-08-22. See [deployment.md](deployment.md) |
+| Dockerfile, compose file, Caddy site block, deploy script | Built, and the interface is deployed since 2026-08-23. The two deploy-script defects are fixed and proved, and the image was run and health-checked here before it was shipped. See [deployment.md](deployment.md) |
 
 ### The section 11 gate
 
 Spec section 11 says v1 is finished only when it is deployed. Current state:
 
-**The deployed site is behind the code.** The last deploy ran on Saturday
-afternoon, so the live URL still serves the `create-next-app` scaffold. Section
-11 says "done means deployed", so a gate met on a laptop is not met.
+**The deployed site is the code.** The deploy ran on 2026-08-23 at 16:36 UTC,
+from commit `4cef6b6`. <https://sheet.holisticagency.com> answers 200 in 0.18
+seconds, its title is `Contact Sheet`, `/api/health` answers `{"ok":true}` and
+no scaffold marker is left in the page.
+
+**A gate is still met where it was measured.** Gates 1, 2, 3 and 5 need a Black
+Forest Labs key in the key panel, and no key has been entered on the deployed
+site. The code that met them on a laptop is the code that is live, and that is
+not the same as the gate being seen there. The table says which is which.
 
 | # | Gate | Status |
 |---|---|---|
-| 1 | A visitor with a key generates an image | **Met locally**, slice 3 on 2026-08-23. Two real frames seen on screen. Waits on a deploy |
-| 2 | That visitor edits it and gets a child | **Met locally**, slice 5 on 2026-08-23. The root `n_WhJsl_8d`, "group of people looking at the big moon", got the child `n_I8bsxrEu`, "with flying aircraft over", at seed 3034057105. Two more frames deepen from that child. Waits on a deploy |
-| 3 | A second edit makes a sibling, and both survive | **Met locally**, slice 5 on 2026-08-23. One press of `Vary this` made `n_fq_xJV7m`, a second child of the **same root** with the **same prompt**, at seed 3767674380, 19 seconds after the first. Both are `Stored` and hold an image. Waits on a deploy |
+| 1 | A visitor with a key generates an image | **Met locally**, slice 3 on 2026-08-23. Two real frames seen on screen. The same code is live since 16:36 UTC. **Not yet seen on the deployed site** — it needs a key |
+| 2 | That visitor edits it and gets a child | **Met locally**, slice 5 on 2026-08-23. The root `n_WhJsl_8d`, "group of people looking at the big moon", got the child `n_I8bsxrEu`, "with flying aircraft over", at seed 3034057105. Two more frames deepen from that child. The same code is live. **Not yet seen on the deployed site** |
+| 3 | A second edit makes a sibling, and both survive | **Met locally**, slice 5 on 2026-08-23. One press of `Vary this` made `n_fq_xJV7m`, a second child of the **same root** with the **same prompt**, at seed 3767674380, 19 seconds after the first. Both are `Stored` and hold an image. The same code is live. **Not yet seen on the deployed site** |
 | 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
-| 5 | A moderated prompt gives a neutral card | **Met on this machine, against a fixture row**, slice 6 on 2026-08-23. Both moderation states draw a neutral card and a note with no blame, and `Edit prompt` brings the visitor's own words back to the field. **No live moderated generation exists.** No prompt has been sent that Black Forest Labs actually held, so the vendor half of the gate is untested. Waits on a deploy as well |
-| 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. Waits on a deploy |
+| 5 | A moderated prompt gives a neutral card | **Met on this machine, against a fixture row**, slice 6 on 2026-08-23. Both moderation states draw a neutral card and a note with no blame, and `Edit prompt` brings the visitor's own words back to the field. **No live moderated generation exists.** No prompt has been sent that Black Forest Labs actually held, so the vendor half of the gate is untested. The same code is live, and one live moderated prompt on the deployed site closes both halves at once |
+| 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. The same code is live. **Not yet seen on the deployed site** — a tree needs a key first |
 | 7 | Demo mode works with no key | Not started — slice 8 |
 | 8 | Lighthouse accessibility 95, full keyboard operation | Not started — slice 9. The deploy moved ahead of it, to its own step between slices 6 and 7 |
-| 9 | Live at an HTTPS URL | **Met** in the letter. <https://sheet.holisticagency.com> answers with a Let's Encrypt certificate and the README names it — but the page it serves is the scaffold |
+| 9 | Live at an HTTPS URL | **Met**, in the letter and in the spirit, on 2026-08-23. <https://sheet.holisticagency.com> answers with a Let's Encrypt certificate and serves the column browser. The scaffold is gone |
 
 ---
 
 ## Provenance
 
-These documents describe the working tree on 2026-08-23, after slice 6 and the
+These documents describe the working tree on 2026-08-23, after slice 6, the deploy, and the
 held states. The reasoning behind every commit is in
 `.agents/trace/trace-1.jsonl`.
 

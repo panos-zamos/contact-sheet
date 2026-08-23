@@ -25,6 +25,12 @@ import type { NodeRow } from '@/lib/node';
   stay, because each describes one request and each should go when the
   selection moves.
 
+  Issue #16 makes that one string a draft for each frame. Nothing changes here:
+  the composer still reads one value and calls one setter, and the browser
+  decides which frame the pair belongs to. The pair is bound at the render that
+  drew the field, so `onPrompt('')` after a 201 clears the draft of the frame
+  the request went from and never the draft of the new child.
+
   The field is controlled, unlike the key field beside it. The key is never held
   in React state because it must not reach the DOM or a second request. A prompt
   has neither constraint, and holding it lets the button refuse an empty one.
@@ -44,8 +50,11 @@ interface NodeRequest {
 }
 
 export interface ComposerProps {
-  /** What the visitor typed. Held by the browser — see the note above. */
+  /** What the visitor typed in this frame's field. The browser holds one draft
+   *  for each frame — see the note above. */
   prompt: string;
+  /** Writes that draft. It names one frame, and never the selection of the
+   *  moment it is called. */
   onPrompt: (value: string) => void;
   onCreated: (node: NodeRow) => void;
   /** The frame the composer acts on. Null on an empty sheet, where Generate
@@ -81,7 +90,8 @@ export function Composer({
   const [failure, setFailure] = useState<GenerateFailure | null>(null);
 
   /** One request, whatever pressed the button. `clear` is true only for the two
-   *  actions that read the field. */
+   *  actions that read the field, and it empties the draft of the frame the
+   *  request was sent from. */
   /** One gate for all three actions. Nothing below it reaches the network. */
   const locked = reason !== null;
   /** The paragraph that says why, named by every control it holds shut.

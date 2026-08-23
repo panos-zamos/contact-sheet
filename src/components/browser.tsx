@@ -8,6 +8,9 @@ import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
 import { KeyPanel } from '@/components/key-panel';
 import { DEMO_CREDITS, DEMO_NODES, DEMO_START } from '@/lib/demo-tree';
+import {
+  NEW_SHEET, NO_DRAFTS, carryDraft, draftKey, draftOf, writeDraft, type Drafts,
+} from '@/lib/drafts';
 import { ANNOUNCE_MS, announceStep, spokenElapsed, useElapsed } from '@/lib/elapsed';
 import { frameNumber, frameView, heldState } from '@/lib/frame-view';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
@@ -145,14 +148,17 @@ export function Browser() {
   /** Null until the visitor picks one. See `selectedId` below. */
   const [chosen, setChosen] = useState<string | null>(null);
 
-  // The typed prompt lives here and not in the composer. The block sits under
-  // the selected card now, so it remounts every time the selection moves, and
-  // a string held in the composer would be lost on every click. Decision 2 of
-  // issue #5 exists because re-typing is the expensive thing, and decision 3
-  // sends the focus into this field on a click — a field that emptied itself
-  // there would break both rules at once. The empty-sheet composer reads the
-  // same string, so a prompt typed before the first frame survives it.
-  const [prompt, setPrompt] = useState('');
+  // One typed prompt for each frame, issue #16. The map lives here and not in
+  // the composer: the block sits under the selected card, so it remounts every
+  // time the selection moves, and a string held in the composer would be lost
+  // on every click. Decision 2 of issue #5 exists because re-typing is the
+  // expensive thing, and decision 3 sends the focus into this field on a click
+  // — a field that emptied itself there would break both rules at once.
+  //
+  // Slice 5 held one string for the whole browser, which put the words typed
+  // under one frame in the field of every other frame. The map keeps the lift
+  // and drops that. The rules are in src/lib/drafts.ts.
+  const [drafts, setDrafts] = useState<Drafts>(NO_DRAFTS);
 
   const own = useMemo(() => nodes ?? [], [nodes]);
 
@@ -200,6 +206,31 @@ export function Browser() {
   // `byId` is the demo tree or the visitor's, never both. A demo id held in
   // `chosen` when the key arrives therefore fails this test and is dropped.
   const selectedId = chosen !== null && byId.has(chosen) ? chosen : fallback;
+
+  // The field the visitor is typing in, and the one entry it reads. On an
+  // empty sheet there is no frame to name, so the key is `NEW_SHEET`.
+  const fieldKey = draftKey(selectedId);
+  const prompt = draftOf(drafts, fieldKey);
+
+  // The key is captured here, at the render that drew the field. That is what
+  // makes Generate clear the draft it was sent from: the composer answers a
+  // 201 by choosing the new frame and then clearing, and this callback still
+  // names the frame the request went from. A key read from a ref would clear
+  // the child instead, which is the field the visitor is about to type in.
+  const onTyped = useCallback(
+    (value: string) => setDrafts((held) => writeDraft(held, fieldKey, value)),
+    [fieldKey],
+  );
+
+  // The key is accepted, so the demo sheet goes and the visitor gets an empty
+  // one. Slice 8 decision 4 says the words they typed are still in the field,
+  // and the frame those words belong to is about to disappear — so the draft
+  // moves to the empty sheet before `keyAccepted` drops the demo tree. Every
+  // other demo draft goes with the tree, because demo mode is a one-way door.
+  const accepted = useCallback(() => {
+    setDrafts((held) => carryDraft(held, fieldKey, NEW_SHEET));
+    keyAccepted();
+  }, [fieldKey, keyAccepted]);
 
   /** Set by a pointer click, by Space on a card, and by a frame arriving from
    *  Generate. Read once by the `[selectedId]` effect below. */
@@ -369,7 +400,7 @@ export function Browser() {
         {/* The panel mounts only once the read has answered. It seeds its
             phase from `held` at mount and never asks again, so a guess here
             would stand for the life of the page. */}
-        {read === 'ready' && <KeyPanel held={hasKey} onAccepted={keyAccepted} />}
+        {read === 'ready' && <KeyPanel held={hasKey} onAccepted={accepted} />}
 
         {/* The banner says whose frames these are, before the visitor asks. It
             carries no heading level: the page has no h1 yet, and slice 9 owns
@@ -457,8 +488,9 @@ export function Browser() {
             </h2>
             {/* Slice 8. A visitor who just entered a key watched the example
                 tree go, so the words say where it went and what took its
-                place. What they typed in demo mode is still in the field,
-                because the prompt lives here and not in the composer. */}
+                place. What they typed in demo mode is still in the field: the
+                drafts live here and not in the composer, and `accepted` above
+                moves the one they were typing in onto this sheet. */}
             {hasKey && (
               <p className="text-xs leading-relaxed text-dim">
                 The example sheet is gone. This one is yours, it is empty, and
@@ -470,7 +502,7 @@ export function Browser() {
               the model knows about it, and it counts up until the image is on
               disk. Every frame you make from it becomes a column of its own.
             </p>
-            <Composer prompt={prompt} onPrompt={setPrompt} onCreated={created} />
+            <Composer prompt={prompt} onPrompt={onTyped} onCreated={created} />
           </div>
         </div>
       )}
@@ -574,7 +606,7 @@ export function Browser() {
                               <SelectedBlock
                                 node={node}
                                 prompt={prompt}
-                                onPrompt={setPrompt}
+                                onPrompt={onTyped}
                                 onCreated={created}
                                 fieldRef={promptField}
                                 blockRef={selectedBlock}

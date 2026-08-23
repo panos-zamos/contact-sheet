@@ -194,6 +194,101 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 
 ---
 
+### 2026-08-23 — a draft for each frame
+
+Issue [#16](https://github.com/panos-zamos/contact-sheet/issues/16). Not a
+slice. The typed prompt was one string for the whole browser, so the words typed
+under frame 004 were in the field of frame 007 as well, ready to go to the wrong
+parent. Every frame carries its own draft now.
+
+| File | What changed |
+|---|---|
+| `src/lib/drafts.ts` | New. The map, the key of the empty sheet, and the four rules that move a draft |
+| `src/components/browser.tsx` | The map replaces the one string, and one key and one setter serve both composers |
+| `src/components/composer.tsx` | Comments only. The component still reads one value and calls one setter |
+| `tests/drafts.test.ts` | New. 19 cases over the map, the key of the empty sheet, and the hand-over from demo mode |
+
+#### The decisions worth reading
+
+1. **The map stays in the browser, beside the selection.** The reason slice 5
+   lifted the prompt out of the composer has not gone away: the block sits under
+   the selected card, so it remounts on every change of selection, and a string
+   held in the composer is lost on every click. Measured rather than taken on
+   trust — the input element is a different DOM node before and after an arrow
+   key. State pushed back into the composer would have cost slice 5 its commit.
+2. **The composer keeps its signature.** It reads one value and calls one
+   setter, and the browser decides which frame the pair belongs to. A composer
+   that took the map and the id would have to know the rule for the empty sheet
+   as well, and two components would then hold one rule between them.
+3. **The pair is bound at the render that drew the field.** That is what makes
+   the child of a Generate start empty for nothing. The composer answers a 201
+   by choosing the new frame and then clearing, and the setter it calls still
+   names the frame the request went from. A key read from a ref would name the
+   selection of the moment, which is the child, so the clear would land in the
+   field the visitor is about to type in.
+4. **The empty sheet gets a key of its own, `@new`.** `src/lib/ids.ts` mints a
+   node id as `n_` and base64url, whose alphabet holds no `@`, so no frame can
+   ever carry that name. The `@` matches `SYNTHETIC_ROOT` in
+   `src/lib/miller.ts`, which is the same idea one file along.
+5. **The draft of the demo frame moves to the empty sheet, and every other demo
+   draft goes.** Slice 8 decision 4 promises that what a visitor types in demo
+   mode is still in the field after the key is accepted, and a map keyed by node
+   id breaks that promise on its own — the demo ids go, and the empty sheet
+   names no frame. So the browser moves that one draft when the key is accepted.
+   The rest name frames that cannot come back, because demo mode is derived and
+   a key is a one-way door.
+
+Which action clears a draft is the issue's own list. Generate and `Start a new
+frame` clear the draft they were sent from, because both read the field.
+`Vary this` reads no field, so it clears nothing. `Edit prompt` still overwrites
+the draft of the frame it acts on — slice 6 decision 4 is unchanged.
+
+#### What the work found
+
+**The post-Generate case needed no rule at all.** A new frame carries a new id,
+and no id can hold a draft that was never typed. Generate already empties the
+field on success, so the parent loses its draft and the child starts with none.
+The map made the second half free.
+
+**A second origin cannot drive this app in development.** `http://127.0.0.1:3000`
+serves the page and answers the API, and the HMR socket never connects, so the
+client never hydrates and the sheet reads `Reading your sheet…` for ever. The
+cause is `allowedDevOrigins`, which `next.config.ts` does not set. It costs
+nothing in production and it blocks a second session in development, which is
+the only way to reach demo mode on a machine whose dev server already holds a
+key. **Logged, not fixed** — `next.config.ts` was in another agent's hands.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+166 cases, up from 147. `/` still prerenders as static.
+
+The behaviour was measured in Chrome against the dev server, on the five real
+frames of this machine. **Nothing was sent to Black Forest Labs.** `fetch` was
+stubbed in the page, the stub answered every `POST` itself and refused any
+request it did not recognise, and the key form was intercepted with a fixture
+string. No fixture row was written: the node, image and session counts are 7, 7
+and 8, the same three numbers as before the work. `public/axe-tmp.js` is removed.
+
+Five measurements, in the words of the issue:
+
+1. Type on 002, arrow to 003 — 003 is empty while 002 holds the words.
+2. Arrow back to 002 — the words are still there. That is the case slice 5
+   exists for, and it still holds.
+3. The composer really does remount. The input element is a different DOM node
+   after every change of selection, so the hard case is the one that was tested.
+4. `Vary this` from 002 sent the frame's own prompt to the frame's parent, and
+   the draft of 002 came through it untouched.
+5. A prompt typed before the first frame exists reached the request that made
+   it, and the new frame opened with an empty field.
+
+axe-core 4.13.0 in the running page: **zero violations**, on the five-frame sheet
+and again on a sheet with one new frame. The keyboard path is unchanged — the
+arrows move the selection, Space reaches the field, and Escape returns to the
+card with the typing kept. The hand-over from demo mode was walked as well: with
+words in the field of a demo frame, an accepted key drew the empty sheet with
+those same words in it.
+
 ### 2026-08-23 — three fixes from the owner list
 
 Not a slice. Three faults the owner found by using the deployed site.

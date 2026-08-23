@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
 import { KeyPanel } from '@/components/key-panel';
+import { DEMO_CREDITS, DEMO_NODES, DEMO_START } from '@/lib/demo-tree';
 import { frameNumber, frameView, heldState } from '@/lib/frame-view';
+import { formatCredits, formatSpend } from '@/lib/key-outcome';
 import { columns, editCount, tree } from '@/lib/miller';
 import { useFrames } from '@/lib/use-frames';
 import type { NodeRow } from '@/lib/node';
@@ -21,7 +23,18 @@ import type { NodeRow } from '@/lib/node';
   the visitor: the fifth when the selection has no edits, and the older ones
   when the selection is near the root. Both keep the selected column at the
   same x.
+
+  Slice 8 gives the same browser a second set of rows. A visitor with no key
+  and no frames reads the prepared tree of src/lib/demo-tree.ts, in this
+  control and not in a copy of it. Everything below therefore takes `rows` and
+  never asks where they came from.
 */
+
+/** Why the three money controls are shut while the demo tree is on screen. It
+ *  is the invitation, so it says what to do and what happens next. Every one of
+ *  the three buttons names this sentence with `aria-describedby`. */
+const DEMO_REASON =
+  'These need your own Black Forest Labs key. Paste it in the panel above, and you get an empty sheet of your own.';
 
 /** The prompt and the composer, directly under the selected card.
 
@@ -38,7 +51,7 @@ import type { NodeRow } from '@/lib/node';
     the composer failed `aria-required-children` at critical impact. The column
     is a plain `list` now. See issue #5, the five placement notes. */
 function SelectedBlock({
-  node, prompt, onPrompt, onCreated, fieldRef, blockRef,
+  node, prompt, onPrompt, onCreated, fieldRef, blockRef, reason,
 }: {
   node: NodeRow;
   prompt: string;
@@ -46,6 +59,8 @@ function SelectedBlock({
   onCreated: (row: NodeRow) => void;
   fieldRef: RefObject<HTMLInputElement | null>;
   blockRef: RefObject<HTMLDivElement | null>;
+  /** Set in demo mode. It holds the three money controls shut and says why. */
+  reason: string | null;
 }) {
   const rewritten = node.effective_prompt && node.effective_prompt !== node.prompt;
 
@@ -88,6 +103,7 @@ function SelectedBlock({
         selected={node}
         held={held}
         fieldRef={fieldRef}
+        reason={reason}
       />
     </div>
   );
@@ -107,7 +123,24 @@ export function Browser() {
   // same string, so a prompt typed before the first frame survives it.
   const [prompt, setPrompt] = useState('');
 
-  const rows = useMemo(() => nodes ?? [], [nodes]);
+  const own = useMemo(() => nodes ?? [], [nodes]);
+
+  /**
+   * Demo mode, slice 8. Three facts the browser already holds decide it: the
+   * read answered, this visitor has no frames, and the server holds no key for
+   * them. It is derived and never stored, so no flag can disagree with the
+   * sheet and nothing has to be cleared when a key arrives.
+   *
+   * A visitor who holds a key and has no frames does not get the demo. They
+   * have already paid the entry price and want a field to type in.
+   *
+   * There is no way back once a key is accepted, and that is deliberate. A
+   * demo frame is not on the visitor's sheet, so a Generate against one would
+   * be answered 404 by the route. See the trace for the rest.
+   */
+  const demo = read === 'ready' && own.length === 0 && !hasKey;
+
+  const rows = useMemo(() => (demo ? DEMO_NODES : own), [demo, own]);
 
   const t = useMemo(
     () => tree(Object.fromEntries(rows.map((n) => [n.id, n.parent_id]))),
@@ -126,8 +159,16 @@ export function Browser() {
   // what makes a reload land on a frame that is still generating: the browser
   // holds no selection across a reload, and the newest frame is the one whose
   // clock the visitor came back to read. See gate 6.
+  //
+  // The demo tree opens on a chosen frame instead. The newest of the seven is
+  // the end of a chain, and the window around it hides the branch. `DEMO_START`
+  // puts both frames of "with flying aircraft over" side by side in the wide
+  // column, which is the claim of the product in one paint.
   const newest = rows.length ? rows[rows.length - 1].id : null;
-  const selectedId = chosen !== null && byId.has(chosen) ? chosen : newest;
+  const fallback = demo ? DEMO_START : newest;
+  // `byId` is the demo tree or the visitor's, never both. A demo id held in
+  // `chosen` when the key arrives therefore fails this test and is dropped.
+  const selectedId = chosen !== null && byId.has(chosen) ? chosen : fallback;
 
   const created = useCallback((row: NodeRow) => {
     put(row);
@@ -213,6 +254,28 @@ export function Browser() {
             phase from `held` at mount and never asks again, so a guess here
             would stand for the life of the page. */}
         {read === 'ready' && <KeyPanel held={hasKey} onAccepted={keyAccepted} />}
+
+        {/* The banner says whose frames these are, before the visitor asks. It
+            carries no heading level: the page has no h1 yet, and slice 9 owns
+            the heading pass. */}
+        {demo && (
+          <div className="demo-note">
+            <p className="demo-label">An example sheet</p>
+            <p>
+              These {rows.length} frames are real. They were made with a real
+              key on 23 August 2026, and they cost{' '}
+              {formatCredits(DEMO_CREDITS)} credits — about{' '}
+              {formatSpend(DEMO_CREDITS)}. Move through them, pick any frame and
+              read the words that made it.
+            </p>
+            <p className="demo-sub">
+              Two prompts start a tree here, and one of them was answered twice
+              at two seeds. Both answers are still on the sheet, which is the
+              whole point of this thing: no version is ever lost.
+            </p>
+          </div>
+        )}
+
         <div role="status" aria-live="polite">
           {outOfTouch > 0 && (
             <p className="pb-3 text-xs leading-relaxed text-dim">
@@ -256,12 +319,22 @@ export function Browser() {
         </div>
       )}
 
-      {read === 'ready' && rows.length === 0 && (
+      {read === 'ready' && !demo && own.length === 0 && (
         <div className="flex flex-1 items-start justify-center px-8 py-12">
           <div className="flex w-full max-w-[544px] flex-col gap-4">
             <h2 className="font-mono text-[9px] tracking-[0.1em] text-faint uppercase">
               No frames yet
             </h2>
+            {/* Slice 8. A visitor who just entered a key watched the example
+                tree go, so the words say where it went and what took its
+                place. What they typed in demo mode is still in the field,
+                because the prompt lives here and not in the composer. */}
+            {hasKey && (
+              <p className="text-xs leading-relaxed text-dim">
+                The example sheet is gone. This one is yours, it is empty, and
+                nothing on it is shared with anybody.
+              </p>
+            )}
             <p className="text-xs leading-relaxed text-faint">
               Type a prompt and press Generate. The frame appears here before
               the model knows about it, and it counts up until the image is on
@@ -366,6 +439,7 @@ export function Browser() {
                                 onCreated={created}
                                 fieldRef={promptField}
                                 blockRef={selectedBlock}
+                                reason={demo ? DEMO_REASON : null}
                               />
                             )}
                           </div>

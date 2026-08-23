@@ -153,3 +153,20 @@ export function requestParent(
 export function frameNumber(index: number): string {
   return String(index + 1).padStart(3, '0');
 }
+
+/** What every demo image id starts with. `src/lib/ids.ts` makes `i_` for a
+ *  stored image and nothing else, so the two sets cannot meet. */
+export const DEMO_IMAGE_PREFIX = 'd_';
+
+/**
+ * Where the picture of a frame comes from.
+ *
+ * A stored image is `/i/{imageId}`, which reads the database and answers 404
+ * to anybody but the owner. A demo image is a committed file under `public/`,
+ * which the site serves at its own path with no session and no row. Demo mode
+ * needs that second path because the first one is right and must stay closed
+ * — see `docs/architecture.md` section 10.
+ */
+export function imageHref(imageId: string): string {
+  return imageId.startsWith(DEMO_IMAGE_PREFIX) ? `/demo/${imageId}.jpg` : `/i/${imageId}`;
+}

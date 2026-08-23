@@ -28,6 +28,10 @@ import type { NodeRow } from '@/lib/node';
   The field is controlled, unlike the key field beside it. The key is never held
   in React state because it must not reach the DOM or a second request. A prompt
   has neither constraint, and holding it lets the button refuse an empty one.
+
+  Slice 8 adds `reason`. It holds the three actions shut and says why, which is
+  what demo mode needs. The field stays live: what the visitor types survives
+  into the real session, because the prompt string belongs to the browser.
 */
 
 /** The body of `POST /api/nodes`. Width, height and seed are left out on
@@ -53,19 +57,40 @@ export interface ComposerProps {
   held?: HeldState | null;
   /** Set on the field, so a click on a frame can move the focus into it. */
   fieldRef?: RefObject<HTMLInputElement | null>;
+  /**
+   * Why no control here can spend money, or null while they all can. Demo mode
+   * sets it — see slice 8.
+   *
+   * The three actions then carry `aria-disabled` and refuse the work, and they
+   * keep their tab stop. The `disabled` attribute would take them out of the
+   * tab order, and a keyboard visitor would meet three buttons that do nothing
+   * and no words that say why. The reason is the invitation, so it has to be
+   * reachable.
+   */
+  reason?: string | null;
 }
 
 export function Composer({
-  prompt, onPrompt, onCreated, selected, held = null, fieldRef,
+  prompt, onPrompt, onCreated, selected, held = null, fieldRef, reason = null,
 }: ComposerProps) {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<GenerateFailure | null>(null);
 
   /** One request, whatever pressed the button. `clear` is true only for the two
    *  actions that read the field. */
+  /** One gate for all three actions. Nothing below it reaches the network. */
+  const locked = reason !== null;
+  /** The paragraph that says why, named by every control it holds shut.
+   *
+   *  The id is fixed, so only one composer on the page may carry a reason. It
+   *  holds because `reason` is set in demo mode alone, and demo mode draws the
+   *  browser and never the empty sheet. Give a second composer a reason and
+   *  this id has to become a prop. */
+  const reasonId = 'cs-locked';
+
   const send = useCallback(
     async (body: NodeRequest, clear: boolean) => {
-      if (sending) return;
+      if (locked || sending) return;
 
       setSending(true);
       setFailure(null);
@@ -102,7 +127,7 @@ export function Composer({
       // with the server's own sentence, and generateOutcomeFor keeps it.
       setFailure(generateOutcomeFor(status, answer));
     },
-    [onCreated, onPrompt, sending],
+    [locked, onCreated, onPrompt, sending],
   );
 
   const typed = prompt.trim();
@@ -159,10 +184,10 @@ export function Composer({
   // from a change of selection, and this is not that — the visitor pressed a
   // button that says what it does.
   const recover = useCallback(() => {
-    if (!selected) return;
+    if (locked || !selected) return;
     onPrompt(selected.prompt);
     fieldRef?.current?.focus();
-  }, [fieldRef, onPrompt, selected]);
+  }, [fieldRef, locked, onPrompt, selected]);
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
@@ -191,13 +216,25 @@ export function Composer({
         />
         <button
           type="submit"
-          disabled={sending || typed === ''}
-          className="flex-none rounded-[3px] border border-accent bg-accent px-4 py-3 text-xs font-medium text-on-accent disabled:opacity-60"
+          disabled={!locked && (sending || typed === '')}
+          aria-disabled={locked || undefined}
+          aria-describedby={locked ? reasonId : undefined}
+          className="flex-none rounded-[3px] border border-accent bg-accent px-4 py-3 text-xs font-medium text-on-accent disabled:opacity-60 aria-disabled:opacity-60"
         >
           {sending ? 'Sending…' : 'Generate'}
           <span className="ml-1.5 text-[9.5px] opacity-60">↵</span>
         </button>
       </div>
+
+      {/* The reason every control above and below is shut. It is a plain
+          paragraph and never `role="alert"`: nothing happened, and the words
+          are an invitation and not a fault. Every one of the three controls
+          names it, so a screen reader reads the reason with the button. */}
+      {locked && (
+        <p id={reasonId} className="border-l-2 border-accent pl-3 text-xs leading-relaxed text-dim">
+          {reason}
+        </p>
+      )}
 
       {/* Both buttons live in the form, so both must name their type. A button
           with no type submits, and either one would run Generate instead.
@@ -210,8 +247,10 @@ export function Composer({
             <button
               type="button"
               onClick={startRoot}
-              disabled={sending || typed === ''}
-              className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60"
+              disabled={!locked && (sending || typed === '')}
+              aria-disabled={locked || undefined}
+              aria-describedby={locked ? reasonId : undefined}
+              className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60 aria-disabled:opacity-60 aria-disabled:hover:border-line2 aria-disabled:hover:text-dim"
             >
               Start a new frame
             </button>
@@ -222,8 +261,10 @@ export function Composer({
             <button
               type="button"
               onClick={held && !held.resend ? recover : vary}
-              disabled={sending}
-              className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60"
+              disabled={!locked && sending}
+              aria-disabled={locked || undefined}
+              aria-describedby={locked ? reasonId : undefined}
+              className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60 aria-disabled:opacity-60 aria-disabled:hover:border-line2 aria-disabled:hover:text-dim"
             >
               {held ? held.action : 'Vary this'}
             </button>

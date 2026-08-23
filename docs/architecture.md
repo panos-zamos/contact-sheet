@@ -343,14 +343,23 @@ test suite does exactly that.
 
 ## 8. Testing
 
-39 cases across four files, all passing on 2026-08-22.
+130 cases across nine files, all passing on 2026-08-23.
 
-| File | Covers |
-|---|---|
-| `tests/bfl.test.ts` | Request shape, the `x-key` header, the data URI, retryable against final failures |
-| `tests/store.test.ts` | File before row ordering, header size reading, the column migration |
-| `tests/worker.test.ts` | Both answers to a 429, the ten minute give-up, thirty concurrent frames, resume |
-| `tests/elapsed.test.ts` | The server anchor and the format |
+| File | Cases | Covers |
+|---|---|---|
+| `tests/bfl.test.ts` | 15 | Request shape, the `x-key` header, the data URI, retryable against final failures |
+| `tests/store.test.ts` | 7 | File before row ordering, header size reading, the column migration |
+| `tests/worker.test.ts` | 20 | Both answers to a 429, the ten minute give-up, thirty concurrent frames, resume |
+| `tests/elapsed.test.ts` | 7 | The server anchor and the format |
+| `tests/key-outcome.test.ts` | 21 | Every answer the key panel and the composer can draw |
+| `tests/miller.test.ts` | 27 | The tree, the five-column window, the width rule, the minimap projection |
+| `tests/frame-view.test.ts` | 16 | Which drawn state a row is in, the held states, and the tone guard |
+| `tests/demo-tree.test.ts` | 11 | The prepared tree, its shape, and a file under `public/demo/` for every image id |
+| `tests/image-route.test.ts` | 6 | `GET /i/{imageId}`: the owner gets the bytes, a stranger gets 404, no cookie gets 401 |
+
+`tests/image-route.test.ts` is the only one that drives a route module. It mocks
+`next/headers` so the cookie jar is a value the test sets, which is what lets it
+prove the ownership check without a running server.
 
 The tests mock the global `fetch`, not the `bfl` module. That keeps the request
 body itself under test, which is where the measured API facts live.
@@ -399,9 +408,14 @@ Small findings, outside what this document was asked to describe:
    "The id is derived from the content". It is not. The id comes from
    `randomBytes` in `ids.ts`. The header is still correct, because the bytes
    behind a given id never change, and the stated reason is wrong.
-2. `/i/{imageId}` requires a session cookie that matches the image owner. Demo
-   mode serves a prepared tree to a visitor with no session, so it will need a
-   second path to those bytes.
+2. `/i/{imageId}` requires a session cookie that matches the image owner, and
+   that stays true. **Slice 8 gave demo mode the second path it needed** rather
+   than an exception here: the seven prepared images are committed files under
+   `public/demo/`, which the site serves at its own path with no session and no
+   database row. `imageHref` in `src/lib/frame-view.ts` is the only place that
+   knows a demo image id from a stored one, and `tests/image-route.test.ts`
+   holds this guard shut — no cookie answers 401, and a stranger who holds a
+   session of their own answers 404.
 3. `node.ref_image_id` exists in the schema, and no code writes it. It belongs
    to the reference-image upload that the weekend scope cut.
 4. Nothing reads `session.last_seen_at`. The 24 hour eviction that spec section

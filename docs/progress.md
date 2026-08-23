@@ -1,21 +1,23 @@
 # Progress
 
-**Where the work stands: the server is complete and live, and the interface has
-started. Slices 1 to 6 of ten are done, and gates 1, 2, 3, 5 and 6 are met on
-this machine.**
+**Where the work stands: the server is complete and live, and the interface is
+deployed. Slices 1 to 6 and slice 8 are done, and slice 7 is cut. Gates 1 to 7
+and gate 9 are met, five of them on this machine only. Gate 8 is the one that is
+open, and slice 9 owns it.**
 
-**Nothing built today is deployed.** Section 11 opens with "done means
-deployed", so a gate met on a laptop is not met. The last deploy ran on Saturday
-afternoon and the live URL still serves the `create-next-app` scaffold. The
-deploy is its own step, between slices 6 and 7.
+**Not everything built is deployed.** Section 11 opens with "done means
+deployed", so a gate met on a laptop is not met. The interface went live on
+2026-08-23 at 16:36 UTC, from commit `4cef6b6`. Everything after that commit —
+the held states of slice 6 and demo mode — is on this machine only and waits for
+the next deploy.
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:
 
 - [README.md](README.md) holds the component inventory — every part, its file,
   and whether it is built, planned or undecided. It also holds the `mvp.md`
-  section 11 gate table. Seven of the nine gates are met, and the other two wait
-  on slices 8 and 9.
+  section 11 gate table. Eight of the nine gates are met, and the last one waits
+  on slice 9.
 - [status-report.md](status-report.md) is a dated snapshot from Saturday
   afternoon, written for a reader who wants the weekend in one read. It is not
   updated as the work moves.
@@ -44,7 +46,7 @@ behind it.
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | **Done** 2026-08-23. Gate 5 is met against a fixture row, and no live moderated generation exists |
 | — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 9 | **Done** 2026-08-23. The interface is live. Gates 1, 2, 3, 5 and 6 need a key on the deployed site and are not seen there yet |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | **Cut** 2026-08-23. It closes no gate, and the column browser answers the question it was for |
-| 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | Next. It took the hour that #7 gave back |
+| 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | **Done** 2026-08-23. Gate 7 is closed. Seven real frames, copied out of `data/` and committed. Not deployed yet |
 | 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | Not started |
 | 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | Not started |
 
@@ -225,6 +227,161 @@ now catch it.
 Forest Labs key in the key panel of the deployed site. The code that met them
 here is the code that is live, and that is not the same as seeing them there.
 One generation and one moderated prompt on the live site closes all five.
+
+### 2026-08-23 — slice 8, demo mode
+
+Issue [#8](https://github.com/panos-zamos/contact-sheet/issues/8). Every
+acceptance criterion is met, and **gate 7 is closed**. A visitor with no key
+lands on a tree of seven real frames, moves through it, and reads every prompt.
+The three controls that spend money are shut and say why.
+
+**Nothing was generated for this.** Seven frames made with a real key on this
+machine already held the whole argument, so they were copied out of `data/` and
+committed. The prompts, the seeds, the costs and the timings are the ones the
+vendor returned. `mvp.md` section 6 asks for about a dozen nodes and this is
+seven, because seven frames a person made say more than twelve an agent
+commissions.
+
+| File | What changed |
+|---|---|
+| `public/demo/*.jpg` | Seven images, 2.6 MB, copied out of `data/images/`. `public/` is served at the site root, so they need no route and no session |
+| `src/lib/demo-tree.ts` | The seven rows, with the real metadata. It imports a type and nothing else |
+| `src/lib/frame-view.ts` | `imageHref` maps an image id to `/demo/{id}.jpg` or to `/i/{id}`. It is the only place that knows the difference |
+| `src/components/frame-tile.tsx` | The tile draws from `imageHref` and no longer builds the URL itself |
+| `src/components/composer.tsx` | The `reason` prop. It refuses all three actions and names the paragraph that says why |
+| `src/components/browser.tsx` | The demo rows, the banner, the landing selection, and one line for the visitor who just left the demo |
+| `src/app/globals.css` | `.demo-note` and its two children |
+| `tests/demo-tree.test.ts` | 11 cases over the fixture and the tree it makes |
+| `tests/image-route.test.ts` | 6 cases over `GET /i/{imageId}`, the guard demo mode must not weaken |
+
+#### The decisions worth reading
+
+1. **The images are committed files under `public/`, not a second route.**
+   `public/` is copied whole into the runner stage and every file in it is
+   served at the site root with no cookie. A `/demo/i/{id}` route would be a
+   path check and a cache header to write again for bytes a static file server
+   already gives away. The alternative that was rejected outright is a demo
+   branch inside `/i/{imageId}` — that guard is the one thing keeping a
+   stranger away from a visitor's images, and it takes no exceptions.
+2. **Demo mode is derived, and there is no way back to it.** Three facts the
+   browser already holds decide it: the read answered, this visitor has no
+   frames, and the server holds no key. No flag can then disagree with the
+   sheet, and nothing has to be cleared when a key arrives. A way back would be
+   a trap: with a key held and a demo frame selected, Generate would post the
+   id of a node that is not on the visitor's sheet, and the route would answer
+   404. Section 11 names the funnel in one direction.
+3. **The three controls carry `aria-disabled`, not `disabled`.** The disabled
+   control is the invitation, so it has to be reachable. A real `disabled`
+   attribute takes a button out of the tab order, and a keyboard visitor would
+   meet three buttons that do nothing and no words that say why — gate 8
+   working against gate 7. The callbacks refuse the work instead, and all three
+   buttons name the reason with `aria-describedby`.
+4. **The prompt field stays live.** What the visitor types in demo mode is
+   still in the field after the key is accepted, because the prompt string
+   belongs to the browser component and not to the composer. Slice 5 put it
+   there for a different reason and this slice gets it for nothing.
+5. **The landing frame is generation 2, not the newest.** A real sheet opens on
+   the newest frame. The newest of the seven is the end of a chain, and the
+   window around it hides the branch. Frame 006 fills four of the five columns
+   and puts both answers to "with flying aircraft over" side by side at 272 px.
+
+#### What the work found
+
+**A session id is a credential, and a fixture is a public file.** The rows carry
+`s_demo` and not the two real session ids they were copied from. A session id is
+the value of the `cs_session` cookie, and one in a client bundle is a bearer
+token in a client bundle. Nothing in the interface reads the field, so the
+substitution costs nothing.
+
+**A demo image id can never be a real one.** `src/lib/ids.ts` mints `i_` for a
+stored image and nothing else, so the `d_` prefix is safe by construction. A
+test asserts both halves rather than trusting the reading.
+
+**The rename is the failure to guard against.** Every demo image is a committed
+file that no route and no row protects, so an id changed in the module with a
+file left behind under `public/demo/` is a wall of broken images on the landing
+page, and the type system cannot see it. Two tests close it: every id has a file
+of more than 1 kB, and `public/demo/` holds no file that no id names.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+**130 cases over 9 files**, up from 113. `/` still prerenders as static.
+
+Measured in Chrome against the development server, on a host with no session
+cookie:
+
+1. **The images serve with no cookie.** All seven answer 200 with
+   `Content-Type: image/jpeg` and their full length, on a request that carries
+   no cookie at all. The six that the landing window draws all report
+   `naturalWidth` 1024.
+2. **The private route is unchanged.** `/i/{imageId}` answers 401 with no
+   cookie and 401 for a cookie that names no session row. **The 404 to a
+   stranger who holds a session of their own is proved by
+   `tests/image-route.test.ts` against a temporary database, not against the
+   development server.** A request with a valid cookie makes `currentSession`
+   write `last_seen_at`, and `data/` is state this work must not touch. The
+   test drives the route module itself with a mocked cookie jar, so the code
+   under test is the code that ships.
+3. **Nothing that spends money can be pressed.** All three controls report
+   `aria-disabled="true"`, `disabled` false and `tabIndex` 0. Three clicks, a
+   form submit and Enter in the field sent **zero** requests, read off a
+   `fetch` stub in the page.
+4. **Selecting and moving work.** A pointer selection moved the browser to
+   frame 005 and sent the focus into the prompt field. Enter on frame 001 moved
+   it two generations back and left the focus on the card. The five column
+   widths stayed 68, 136, 272, 544 and 272 through both moves.
+5. **Entering a key ends demo mode and loses nothing.** With `fetch` stubbed to
+   answer the key post and never leave the page, the tree and the banner went,
+   "No frames yet" arrived with the line that says the example sheet is gone,
+   Generate lost its `aria-disabled`, and the prompt typed in demo mode was
+   still in the field.
+6. **A visitor with frames never sees the demo.** On the host that holds a real
+   session, the sheet drew its own five frames, no banner, no locked control,
+   and every image came from `/i/` and none from `/demo/`.
+7. **axe-core 4.13.0 in the running page.** Two violations, both pre-existing:
+   `color-contrast` at serious impact on 13 nodes, and `page-has-heading-one`
+   at moderate impact on 1. Every one of the 13 is an existing `--faint`
+   foreground — the two labels, the key panel paragraph, three column heads,
+   five edit counts and the composer hint. **No word added by this slice is in
+   the list**, because the banner and the reason use `--dim`, `--text` and
+   `--accent` only. `nested-interactive` passed on 16 nodes and
+   `aria-required-children` on 4. Nothing focusable sits inside a card, every
+   child of every `role="list"` is a `listitem`, and no element carries
+   `aria-current="false"`.
+
+**Nothing was sent to Black Forest Labs and nothing was written to `data/`.**
+The `fetch` stub answered every request that could have reached the vendor. The
+node, image and session counts in the live database are unchanged at 7, 7 and 8,
+and the seven image files still carry their original checksums.
+
+#### Not verified, and said plainly
+
+- **The accepted key path was not run against the vendor.** `POST
+  /api/session/key` calls `ensureSession` before it validates, so a visitor with
+  no cookie gets a row and a cookie, and `resumeSession` returns 0 for a session
+  that has no frames. That is read from the route and from the browser half
+  above, not seen end to end. Gate 7 does not ask for it.
+- **Demo mode is not seen on the deployed site.** The images are committed and
+  the runner stage copies `public/` whole, so the next deploy carries them.
+  Nobody has loaded <https://sheet.holisticagency.com> since this change.
+- **A real pointer click could not be delivered** by the browser tool on the
+  cookie-free host, so the two selections were driven by dispatched events with
+  the click count the tile reads. The code path is the one slice 5 measured with
+  a real click and it is unchanged.
+
+#### Found beside the slice
+
+**The head of this file was stale before this slice and is corrected here.** It
+said that nothing built that day was deployed and that the live URL served the
+`create-next-app` scaffold. The deploy entry below it says the opposite, and the
+deploy entry is right.
+
+**`public/` files are served with `Cache-Control: public, max-age=0`.** Every
+visit therefore revalidates 2.6 MB of images, and the answer is a 304 against
+the `ETag`. It costs a round trip per image per visit and no bytes. Caddy sits
+in front of the container and adds no cache header of its own. Outside this
+slice, and worth a `Cache-Control` on the demo path later.
 
 ### 2026-08-23 — slice 6, the held states
 
@@ -791,10 +948,10 @@ log entry below.
 
 ### The rest
 
-1. **Four slices and one deploy**, from the minimap to the write-up. Two of the
-   nine section 11 gates depend on the slices — demo mode and the Lighthouse
-   pass — and five more are met on this machine and stay met-on-a-laptop until
-   the deploy runs.
+1. **Two slices and one deploy**, the keyboard pass and the write-up. One of the
+   nine section 11 gates still depends on a slice — the Lighthouse pass — and
+   six more are met on this machine and stay met-on-a-laptop until the next
+   deploy runs.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
 3. **The shell holds no header and no chrome bar**, because the drawn 1440×900

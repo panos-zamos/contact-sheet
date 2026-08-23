@@ -5,8 +5,8 @@ The product brief is [`../mvp.md`](../mvp.md). These documents describe the code
 that exists on 2026-08-23, and they mark clearly what the code does not do yet.
 
 It is live at **<https://sheet.holisticagency.com>**, and since 2026-08-23 the
-page there is the product and not the scaffold. What is missing is demo mode,
-so a visitor with no key still sees an empty sheet.
+page there is the product and not the scaffold. Demo mode is built and is not
+deployed yet, so the live page still shows a visitor with no key an empty sheet.
 [progress.md](progress.md) says where the work stands.
 
 | Document | Read it for |
@@ -56,7 +56,7 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | `GET /api/health` | `src/app/api/health/route.ts` | Built. Opens SQLite, because the native module is what a standalone image gets wrong |
 | `POST /api/uploads` and the `ref_image_id` column | — | Planned. Cut from the weekend scope |
 | 24 hour eviction of images and sessions | — | Planned. `last_seen_at` is written, and nothing reads it |
-| Demo mode with a prepared tree | — | Planned |
+| Prepared demo images, served with no session | `public/demo/*.jpg` | Built. Slice 8. Seven files, 2.6 MB, copied out of `data/images/`. `public/` is copied whole into the runner stage, so they need no route |
 
 ### Browser
 
@@ -76,7 +76,7 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
 | The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 put that button in the selected block instead |
 | Deepen or branch, measured | — | Planned, [#13](https://github.com/panos-zamos/contact-sheet/issues/13). It tests the rule that the selection follows the new child |
-| Demo mode with a prepared tree | — | Planned, slice 8 |
+| Demo mode — the prepared tree, the banner and the shut controls | `src/lib/demo-tree.ts`, `src/components/browser.tsx`, `src/components/composer.tsx` | Built. Slice 8. Seven real frames with their real prompts, seeds and costs. `imageHref` in `src/lib/frame-view.ts` is the only place that knows a demo image from a stored one |
 | Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned, slice 9. The list structure, the roving `tabIndex` and the focus after a key press are in place. What is left is the arrows, the focus lost after every Generate, and the colour contrast |
 | Visual direction | `design/miller-columns.html` | **Decided** on 2026-08-22 — Miller columns, a five-column browser. The three earlier directions are stale. See `design/handoff.md` |
 | Tree shape | — | **Settled by the direction.** The column browser never draws the whole tree at full size, so the question the outline answered does not arise |
@@ -88,7 +88,7 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 
 | Part | Status |
 |---|---|
-| Test suite — 104 cases over the client, the store and the worker | Built. All 104 pass on 2026-08-23 |
+| Test suite — 130 cases over the client, the store, the worker, the image route and the demo tree | Built. All 130 pass on 2026-08-23 |
 | CI — type check, lint, test, build | Built (`.github/workflows/ci.yml`) |
 | Interface design — six artboards | Built (`design/*.dc.html`) |
 | API probe scripts | Built (`scripts/probe-*.sh`) |
@@ -102,15 +102,16 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 
 Spec section 11 says v1 is finished only when it is deployed. Current state:
 
-**The deployed site is the code.** The deploy ran on 2026-08-23 at 16:36 UTC,
-from commit `4cef6b6`. <https://sheet.holisticagency.com> answers 200 in 0.18
-seconds, its title is `Contact Sheet`, `/api/health` answers `{"ok":true}` and
-no scaffold marker is left in the page.
+**The deployed site is not the code any more.** The deploy ran on 2026-08-23 at
+16:36 UTC, from commit `4cef6b6`. <https://sheet.holisticagency.com> answers 200
+in 0.18 seconds, its title is `Contact Sheet`, `/api/health` answers
+`{"ok":true}` and no scaffold marker is left in the page. The held states of
+slice 6 and demo mode came after that commit and are on this machine only.
 
 **A gate is still met where it was measured.** Gates 1, 2, 3 and 5 need a Black
 Forest Labs key in the key panel, and no key has been entered on the deployed
-site. The code that met them on a laptop is the code that is live, and that is
-not the same as the gate being seen there. The table says which is which.
+site. Gate 7 needs no key and is not on the deployed site either, because the
+code that meets it is not deployed. The table says which is which.
 
 | # | Gate | Status |
 |---|---|---|
@@ -120,7 +121,7 @@ not the same as the gate being seen there. The table says which is which.
 | 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
 | 5 | A moderated prompt gives a neutral card | **Met on this machine, against a fixture row**, slice 6 on 2026-08-23. Both moderation states draw a neutral card and a note with no blame, and `Edit prompt` brings the visitor's own words back to the field. **No live moderated generation exists.** No prompt has been sent that Black Forest Labs actually held, so the vendor half of the gate is untested. The same code is live, and one live moderated prompt on the deployed site closes both halves at once |
 | 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. The same code is live. **Not yet seen on the deployed site** — a tree needs a key first |
-| 7 | Demo mode works with no key | Not started — slice 8 |
+| 7 | Demo mode works with no key | **Met**, slice 8 on 2026-08-23. A visitor with no cookie lands on seven real frames, selects them, moves between columns and reads every prompt. All seven images answer 200 with no cookie, and `/i/{imageId}` still answers 401 to a caller with no session and 404 to one who holds another. Generate, `Start a new frame` and `Vary this` carry `aria-disabled` and one visible reason. **Not yet seen on the deployed site** — the change is on this machine only |
 | 8 | Lighthouse accessibility 95, full keyboard operation | Not started — slice 9. The deploy moved ahead of it, to its own step between slices 6 and 7 |
 | 9 | Live at an HTTPS URL | **Met**, in the letter and in the spirit, on 2026-08-23. <https://sheet.holisticagency.com> answers with a Let's Encrypt certificate and serves the column browser. The scaffold is gone |
 
@@ -128,15 +129,15 @@ not the same as the gate being seen there. The table says which is which.
 
 ## Provenance
 
-These documents describe the working tree on 2026-08-23, after slice 6, the deploy, and the
-held states. The reasoning behind every commit is in
+These documents describe the working tree on 2026-08-23, after slice 6, the deploy,
+the held states and demo mode. The reasoning behind every commit is in
 `.agents/trace/trace-1.jsonl`.
 
 ## How to run it
 
 ```bash
 npm run dev      # development server on port 3000
-npm test         # 104 cases, each run gets a fresh database in a temp directory
+npm test         # 130 cases, each run gets a fresh database in a temp directory
 npm run lint
 npx tsc --noEmit
 npm run build

@@ -2,7 +2,7 @@
 
 import { type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { formatElapsed, useElapsed } from '@/lib/elapsed';
-import { frameView, type FrameKind } from '@/lib/frame-view';
+import { frameView, imageHref, type FrameKind } from '@/lib/frame-view';
 import { editLabel, editLabelShort } from '@/lib/miller';
 import type { NodeRow } from '@/lib/node';
 
@@ -170,8 +170,11 @@ export function FrameTile({
           // A plain img, not next/image. See design/handoff.md section 6: the
           // optimiser wants sharp inside the standalone image, and the droplet
           // that serves this cannot run a build.
+          // A demo frame draws from a committed file and a real one from the
+          // route that checks the session. `imageHref` is the only place that
+          // knows the difference.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/i/${node.image_id}`} alt={`Frame ${number} — ${description}`} />
+          <img src={imageHref(node.image_id)} alt={`Frame ${number} — ${description}`} />
         ) : (
           <div className={`ph${view.running ? ' is-running' : ''}`}>
             <Glyph kind={view.kind} />

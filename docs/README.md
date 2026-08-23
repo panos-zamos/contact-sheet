@@ -6,7 +6,7 @@ that exists on 2026-08-22, and they mark clearly what the code does not do yet.
 
 It is live at **<https://sheet.holisticagency.com>**. The server is complete and
 the interface is not, so what answers there today is an API, not a product.
-[status-report.md](status-report.md) says where the weekend stands.
+[progress.md](progress.md) says where the work stands.
 
 | Document | Read it for |
 |---|---|
@@ -15,7 +15,8 @@ the interface is not, so what answers there today is an API, not a product.
 | [flows.md](flows.md) | Sequence diagrams for every path a request can take |
 | [frontend-primer.md](frontend-primer.md) | React, Next.js and the browser, explained from a PHP background |
 | [deployment.md](deployment.md) | How the image is built, pushed and pulled, and what holds the state |
-| [status-report.md](status-report.md) | Where the weekend stands, what is blocked, and what happens next |
+| [progress.md](progress.md) | The running record: what was built, what the work found, and what is left |
+| [status-report.md](status-report.md) | A dated snapshot from Saturday afternoon. [progress.md](progress.md) is the current one |
 
 Every document carries **info boxes** that look like this:
 
@@ -61,6 +62,7 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | Part | File | Status |
 |---|---|---|
 | Elapsed-time counter (`useElapsed`) | `src/lib/elapsed.ts` | Built. **The only React in the repository** |
+| App shell, palette tokens and fonts | `src/app/layout.tsx`, `src/app/globals.css`, `src/app/page.tsx` | Built. Slice 1 on 2026-08-22. Dark only, and the light values are held |
 | The sheet — the tree of frames | — | Planned |
 | The stage — the selected image and its facts | — | Planned |
 | The bar — prompt field and generate button | — | Planned |
@@ -68,11 +70,11 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | Download button | — | Planned |
 | Key entry and credit balance | — | Planned. The route exists |
 | Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned |
-| Visual direction: Darkroom / Archive / Instrument | `design/` | **Undecided** — three directions drawn, none chosen |
+| Visual direction | `design/miller-columns.html` | **Decided** on 2026-08-22 — Miller columns, a five-column browser. The three earlier directions are stale. See `design/handoff.md` |
 | Tree shape: top-down, outline, or outline with branch marks | `design/TreeShapes.dc.html` | **Undecided** — three shapes drawn, with the trade-offs and a recommendation |
 
-`src/app/page.tsx` and `src/app/layout.tsx` are still the `create-next-app`
-scaffold. The page title in the browser tab still reads "Create Next App".
+`src/app/page.tsx` and `src/app/layout.tsx` carry the shell of slice 1. The page
+title reads "Contact Sheet". [progress.md](progress.md) records the slice.
 
 ### Around the code
 

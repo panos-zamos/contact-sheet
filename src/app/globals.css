@@ -1,26 +1,87 @@
 @import "tailwindcss";
 
+/*
+  The palette. One definition serves every component.
+
+  The values are the token block of design/miller-columns.html, which in turn
+  comes from design/build.py plus two tokens that needed names: the Stored check
+  mark and the dim minimap dots.
+
+  The theme answers to the data-theme attribute on <html>, never to
+  prefers-color-scheme. Only the dark screens are drawn and checked, so the
+  browser must not choose the light palette on its own. See design/handoff.md
+  section 4.1 and section 7 fix 4.
+*/
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
+
+  --ground: #0c0b09;
+  --panel: #100e0d;
+  --raised: #191614;
+  --line: #2b2724;
+  --line2: #3a3531;
+  --text: #f0ece4;
+  --dim: #a09890;
+  --faint: #6b645c;
+  --accent: #e8913a;
+  --on-accent: #14100c;
+  --check-stored: #7aa25e; /* the Stored check mark */
+  --dot-dim: #4b443e; /* dim minimap dots and edges */
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
+/* Drawn nowhere yet. The values are held so that light mode is a value swap
+   later, not a redesign. */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --ground: #f7f4ee;
+  --panel: #f0ece4;
+  --raised: #ffffff;
+  --line: #ddd6ca;
+  --line2: #c6bcac;
+  --text: #1c1916;
+  --dim: #5f584f;
+  --faint: #8b8378;
+  --accent: #a4551a;
+  --on-accent: #ffffff;
+  --check-stored: #4c7a3d;
+  --dot-dim: #a9a094;
+  --shadow: 0 1px 2px rgba(28, 25, 22, 0.06);
+}
+
+/*
+  `inline` keeps the var() reference inside the generated utility, so bg-ground
+  and text-text follow the attribute at runtime. A plain @theme would freeze the
+  dark value at build time and the light palette could never reach a utility.
+
+  The fonts come from next/font/google in layout.tsx. Archivo carries a wght
+  axis, and the design uses 400, 500, 600 and 700 of it.
+*/
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-text: var(--text);
+  --color-dim: var(--dim);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-check-stored: var(--check-stored);
+  --color-dot-dim: var(--dot-dim);
+
+  --font-sans: var(--font-archivo), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }

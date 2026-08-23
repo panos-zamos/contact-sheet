@@ -69,7 +69,7 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | The tree, the window and the minimap projection | `src/lib/miller.ts` | Built. Ported from `design/miller-tree.js` |
 | The stream loop and the tree read | `src/lib/use-frames.ts` | Built. One `EventSource` per unfinished frame |
 | The composer | `src/components/composer.tsx` | Built. It takes no `parentId` yet — slice 5 |
-| `Edit this` and `Vary this` actions | — | Planned, slice 5. The server already accepts a parent and a seed |
+| `Vary this` and `Start a new frame` actions | — | Planned, slice 5. The server already accepts a parent and a seed. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
 | The held states — moderation, error, not found | — | Planned, slice 6. Every tile already carries `data-status` |
 | The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
 | Download button | — | Planned |

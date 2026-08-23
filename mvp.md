@@ -329,6 +329,12 @@ that a webhook receiver can replace it without touching the routes.
 
 One screen, two panels, and a bar.
 
+> **Changed on 2026-08-22.** The chosen visual direction is the column browser
+> of `design/miller-columns.html`, and it replaced the sheet, the stage and the
+> bar with five columns. What a node shows, where the elapsed time is counted
+> and the four design rules below all still hold. The three-panel geometry does
+> not. See `docs/README.md` and `design/handoff.md`.
+
 **The sheet (left, resizable).** The tree, drawn top-down. Each node is a
 thumbnail with a state. A generating node shows its state in words and the
 elapsed time. It draws a progress bar only when the model actually reports a
@@ -348,13 +354,19 @@ branch point is visible as a branch point. The selected node is outlined.
 **The stage (right).** The selected image at full size. Under it: the prompt, the
 seed as the API returned it, the cost, the model, and, when the two differ, the
 typed prompt beside the prompt that actually ran. A download
-button. Two actions — **Edit this** and **Vary this** (same prompt, new seed).
-Vary is a controlled variation only because §5 turns prompt upsampling off. With
-it on, the prompt would change too and the seed would control nothing.
+button. One action — **Vary this** (same prompt, new seed). `Edit this` was the
+second, and the column browser dropped it on 2026-08-23: the composer already
+sits under the selection, so the button moved the focus to a field that was
+already there. Vary is a controlled variation only because §5 turns prompt
+upsampling off. With it on, the prompt would change too and the seed would
+control nothing.
 
 **The bar (bottom).** The prompt field, the reference-image slot, and the
-generate button. It always acts on the selected node. When nothing is selected it
-makes a root.
+generate button. It always acts on the selected node. A second button, **Start a
+new frame**, sends the same typed text with no parent and makes a root. The
+column browser has no state with nothing selected, because it draws five columns
+around one frame, so the root is made by an action rather than by an empty
+selection.
 
 Design rules, so the thing does not look generated:
 

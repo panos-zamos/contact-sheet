@@ -319,9 +319,11 @@ giving something visible:
    section 5 — this step is where a reload either works or does not.
 6. **Selection and the stage.** The selected node, its prompt, its seed, its
    cost, and the typed prompt beside the run prompt when the two differ.
-7. **`Edit this` and `Vary this`.** Both post to `/api/nodes`. Edit sends
-   `parentId`. Vary sends the same prompt with no seed, so the server picks a
-   new one.
+7. **`Generate`, `Start a new frame` and `Vary this`.** All three post to
+   `/api/nodes`. Generate sends `parentId` and makes a child. Start a new frame
+   sends the same typed text with no parent. Vary sends the frame's own prompt
+   with no seed and the frame's **parent**, so the server picks a new seed and
+   the result is a sibling.
 8. **The state cards.** Five terminal states, each with the right words. The two
    moderation cards must look as calm as a stored frame.
 9. **Keyboard and screen reader.** The tree shape decision drives this. An

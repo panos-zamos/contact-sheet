@@ -220,12 +220,9 @@ There is one endpoint. The controls differ only in what they put in the body.
 flowchart TD
     A[The visitor acts] --> B{Which control}
 
-    B -->|Generate, nothing selected| R["POST /api/nodes<br/>prompt: typed<br/>parentId: null"]
-    B -->|Generate, a frame selected| C["POST /api/nodes<br/>prompt: typed<br/>parentId: the selection"]
-    B -->|Edit this| E["Point the composer at the selection<br/>No request is sent"]
+    B -->|Start a new frame| R["POST /api/nodes<br/>prompt: typed<br/>parentId: null"]
+    B -->|Generate| C["POST /api/nodes<br/>prompt: typed<br/>parentId: the selection"]
     B -->|Vary this| V["POST /api/nodes<br/>prompt: the selection's own<br/>parentId: the selection's PARENT<br/>seed: none"]
-
-    E --> C
 
     R --> R2["A new root.<br/>Nothing above it"]
     C --> C2["A child of the selection.<br/>The selection's image<br/>goes to the model"]
@@ -234,9 +231,12 @@ flowchart TD
 
 Four things this settles:
 
-1. **`Edit this` sends nothing.** It points the composer at the selected frame
-   and waits for a prompt. The request happens when the visitor presses
-   Generate.
+1. **`Start a new frame` sends what is already typed.** It is the only way to
+   make a root once the sheet holds a frame, because the column browser draws
+   five columns around one selection and has no state with nothing selected.
+   `Edit this` was dropped on 2026-08-23 for the same reason the browser needs
+   this button: the composer already sits under the selection, so a control that
+   only moved the focus there did nothing the visitor could not see.
 2. **`Vary this` takes the selection's parent, not the selection.** That one
    difference is what makes a variation a sibling instead of a child. A vary of
    a root makes another root.

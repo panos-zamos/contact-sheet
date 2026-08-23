@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, IMAGE_DIR } from '@/lib/db';
 import { setKey } from '@/lib/session';
 import { imageRow, storeImage } from '@/lib/store';
-import { ensureWorker, resumeSession, type NodeEvent } from '@/lib/poller';
+import { ensureWorker, handleFor, resumeSession, type NodeEvent } from '@/lib/poller';
 import { insertNode, jpegBytes, jsonResponse, newSession, pngBytes, row } from './helpers';
 
 const CREATED = {
@@ -330,18 +330,44 @@ describe('resumeSession', () => {
     expect(submitCount).toBe(1);
   });
 
-  it('counts only the frames it restarted, not the ones already running', async () => {
-    const sid = newSession();
+  it('counts a frame whose worker was already open, because a worker with no key does no work', async () => {
+    // The sequence the browser really produces, and the one the old test never
+    // built. The sheet opens a stream for every unfinished frame the moment the
+    // page loads, GET /api/nodes/:id/stream calls ensureWorker, and the handle
+    // therefore exists long before the visitor pastes a key. A count that
+    // skipped rows with a handle answered zero every time.
+    const sid = newSession(null);
     const node = insertNode(sid);
 
-    expect(resumeSession(sid)).toBe(1);
-    // The visitor enters a key a second time while the worker still runs.
-    expect(resumeSession(sid)).toBe(0);
+    const waiting = ensureWorker(node)!;
+    started.push(waiting);
+    await vi.advanceTimersByTimeAsync(5000);
+    // The handle is open and nothing has reached the vendor, because the worker
+    // has no key to send.
+    expect(handleFor(node.id)).toBe(waiting);
+    expect(submitCount).toBe(0);
+    expect(row(node.id).status).toBe('Pending');
 
-    const h = { stop: () => {} };
-    started.push(h);
+    setKey(sid, 'bfl_test_key');
+    expect(resumeSession(sid)).toBe(1);
+
     await vi.advanceTimersByTimeAsync(3000);
+    expect(submitCount).toBe(1);
     expect(row(node.id).status).toBe('Stored');
+  });
+
+  it('counts every unfinished frame the key unblocks', async () => {
+    const sid = newSession(null);
+    insertNode(sid);
+    insertNode(sid);
+    const open = ensureWorker(insertNode(sid))!;
+    started.push(open);
+    await vi.advanceTimersByTimeAsync(2500);
+
+    setKey(sid, 'bfl_test_key');
+    // Three frames wait on this key. Two have no worker and one has a worker
+    // that could do nothing without it. All three move now.
+    expect(resumeSession(sid)).toBe(3);
   });
 
   it('leaves a finished frame alone', () => {

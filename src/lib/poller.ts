@@ -261,23 +261,36 @@ export function ensureWorker(node: NodeRow): Handle | null {
 }
 
 /**
- * Restarts work on every unfinished node in a session. Called when a visitor
- * enters their key, which is the moment a restarted container can resume
+ * Restarts work on every unfinished node in a session, and returns how many
+ * frames move because of the key that was just entered. Called from
+ * `POST /api/session/key`, which is the moment a restarted container can resume
  * (spec section 6). A node that was never submitted resumes too.
+ *
+ * **The count is every unfinished frame, not only the workers this call
+ * started.** A worker with no key does no work: every tick returns at the key
+ * check and pushes the give-up clock forward. So a handle is not work, and
+ * skipping the rows that had one counted the wrong thing.
+ *
+ * It also counted nothing at all. The sheet opens a stream for every unfinished
+ * frame as soon as the page loads, `GET /api/nodes/:id/stream` calls
+ * `ensureWorker`, and a handle therefore exists long before a visitor pastes a
+ * key. Every row was skipped and the answer was always zero.
+ *
+ * The route decides whether the number is worth showing. A visitor who replaces
+ * a key that already worked had nothing waiting.
  */
 export function resumeSession(sessionId: string): number {
   const rows = db.prepare(
     `SELECT * FROM node WHERE session_id = ? AND status NOT IN
        ('Stored','Request Moderated','Content Moderated','Error','Task not found')`,
   ).all(sessionId) as NodeRow[];
-  let started = 0;
+  let waiting = 0;
   for (const r of rows) {
-    // A node that already has a worker never stopped, so it did not resume.
-    // ensureWorker gives back the running handle, which is truthy, and the
-    // count reaches the visitor as "N frames now poll again". Work that never
-    // paused must stay out of that number.
-    if (reg.handles.has(r.id)) continue;
-    if (ensureWorker(r)) started += 1;
+    // ensureWorker starts the ones with no worker and gives back the handle of
+    // the ones that were idling without a key. Both move now, so both count.
+    // It answers null only for a row that reached a terminal status since the
+    // SELECT, and that one moves nowhere.
+    if (ensureWorker(r)) waiting += 1;
   }
-  return started;
+  return waiting;
 }

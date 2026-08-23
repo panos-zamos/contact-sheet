@@ -155,8 +155,8 @@ export function KeyPanel() {
           {balance.resumed > 0 && (
             <p className="text-xs text-dim">
               {balance.resumed === 1
-                ? '1 frame was still running and now polls again.'
-                : `${balance.resumed} frames were still running and now poll again.`}
+                ? '1 frame was waiting for a key and now polls again.'
+                : `${balance.resumed} frames were waiting for a key and now poll again.`}
             </p>
           )}
           <div>

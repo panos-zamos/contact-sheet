@@ -39,7 +39,13 @@ export async function POST(request: Request) {
     );
   }
 
+  // Whether this session had a key before decides what the count means. Only
+  // the first key of a session unblocks frames. A visitor who replaces a key
+  // that already worked had nothing waiting, so the number is not reported —
+  // resumeSession still runs, because it is what gives a worker to any frame
+  // that has none.
+  const wasHeld = hasKey(sid);
   setKey(sid, key.trim());
   const resumed = resumeSession(sid);
-  return Response.json({ credits: balance, resumed });
+  return Response.json({ credits: balance, resumed: wasHeld ? 0 : resumed });
 }

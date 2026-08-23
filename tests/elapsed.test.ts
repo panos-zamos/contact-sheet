@@ -26,6 +26,26 @@ describe('formatElapsed', () => {
     expect(formatElapsed(600_000)).toBe('10:00');
   });
 
+  it('never writes a short reading as minutes', () => {
+    // Seven seconds is "7.0s" and never "0:07". Issue #3 names this rule and
+    // design/handoff.md section 3 item 12 draws it.
+    expect(formatElapsed(7000)).toBe('7.0s');
+    expect(formatElapsed(7000)).not.toBe('0:07');
+    expect(formatElapsed(59_000)).not.toContain(':');
+    expect(formatElapsed(61_000)).toContain(':');
+  });
+
+  it('crosses the minute where the rounded reading crosses it', () => {
+    // The gap this closes: the branch used to read the raw value and the text
+    // used to read the rounded one, so everything from 59_950 ms up drew
+    // "60.0s". At a 100 ms tick that is about half of every generation that
+    // runs past a minute.
+    expect(formatElapsed(59_949)).toBe('59.9s');
+    expect(formatElapsed(59_950)).toBe('1:00');
+    expect(formatElapsed(59_999)).toBe('1:00');
+    expect(formatElapsed(60_000)).toBe('1:00');
+  });
+
   it('never shows a negative reading when the clocks disagree', () => {
     expect(formatElapsed(-2000)).toBe('0.0s');
   });

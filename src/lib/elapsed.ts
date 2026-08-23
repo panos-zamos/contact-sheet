@@ -19,11 +19,18 @@ export function startedAtFromServer(elapsedMs: number, now = Date.now()): number
   return now - elapsedMs;
 }
 
-/** "4.7s" below a minute, "1:23" above it. */
+/**
+ * "4.7s" below a minute, "1:23" above it. Never "0:07".
+ *
+ * The rounding happens before the branch, not after it. A reading of 59_950 ms
+ * rounds to 60.0 seconds, so it belongs in the minute form. Comparing the raw
+ * value and then rounding put it in the second form, where it drew "60.0s" —
+ * a reading the format has no meaning for.
+ */
 export function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, ms) / 1000;
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const whole = Math.floor(seconds);
+  const tenths = Math.round(Math.max(0, ms) / 100);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)}s`;
+  const whole = Math.floor(tenths / 10);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
 

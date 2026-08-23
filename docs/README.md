@@ -61,20 +61,25 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 
 | Part | File | Status |
 |---|---|---|
-| Elapsed-time counter (`useElapsed`) | `src/lib/elapsed.ts` | Built. **The only React in the repository** |
-| App shell, palette tokens and fonts | `src/app/layout.tsx`, `src/app/globals.css`, `src/app/page.tsx` | Built. Slice 1 on 2026-08-22. Dark only, and the light values are held |
-| The sheet — the tree of frames | — | Planned |
-| The stage — the selected image and its facts | — | Planned |
-| The bar — prompt field and generate button | — | Planned |
-| `Edit this` and `Vary this` actions | — | Planned. The server already accepts a parent and a seed |
+| Elapsed-time counter (`useElapsed`) | `src/lib/elapsed.ts` | Built and wired. The clock is anchored from the server, never from the browser |
+| App shell, palette tokens and fonts | `src/app/layout.tsx`, `src/app/globals.css` | Built. Slice 1. Dark only, and the light values are held |
+| Key entry and credit balance | `src/components/key-panel.tsx`, `src/lib/key-outcome.ts` | Built. Slice 2 |
+| The frame tile, at four size tiers | `src/components/frame-tile.tsx`, `src/lib/frame-view.ts` | Built. Slices 3 and 4 |
+| The column browser — five columns, one per generation | `src/components/browser.tsx`, `src/lib/miller.ts` | Built. Slice 4. It replaces the sheet, the stage and the bar |
+| The tree, the window and the minimap projection | `src/lib/miller.ts` | Built. Ported from `design/miller-tree.js` |
+| The stream loop and the tree read | `src/lib/use-frames.ts` | Built. One `EventSource` per unfinished frame |
+| The composer | `src/components/composer.tsx` | Built. It takes no `parentId` yet — slice 5 |
+| `Edit this` and `Vary this` actions | — | Planned, slice 5. The server already accepts a parent and a seed |
+| The held states — moderation, error, not found | — | Planned, slice 6. Every tile already carries `data-status` |
+| The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
 | Download button | — | Planned |
-| Key entry and credit balance | — | Planned. The route exists |
-| Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned |
+| Demo mode with a prepared tree | — | Planned, slice 8 |
+| Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned, slice 9. The listbox structure and roving `tabIndex` are in place; the arrows and the focus pass are not |
 | Visual direction | `design/miller-columns.html` | **Decided** on 2026-08-22 — Miller columns, a five-column browser. The three earlier directions are stale. See `design/handoff.md` |
-| Tree shape: top-down, outline, or outline with branch marks | `design/TreeShapes.dc.html` | **Undecided** — three shapes drawn, with the trade-offs and a recommendation |
+| Tree shape | — | **Settled by the direction.** The column browser never draws the whole tree at full size, so the question the outline answered does not arise |
 
-`src/app/page.tsx` and `src/app/layout.tsx` carry the shell of slice 1. The page
-title reads "Contact Sheet". [progress.md](progress.md) records the slice.
+The page is the column browser and nothing else. `src/components/sheet.tsx` was
+deleted in slice 4. [progress.md](progress.md) records every slice.
 
 ### Around the code
 
@@ -94,17 +99,21 @@ title reads "Contact Sheet". [progress.md](progress.md) records the slice.
 
 Spec section 11 says v1 is finished only when it is deployed. Current state:
 
+**The deployed site is behind the code.** The last deploy ran on Saturday
+afternoon, so the live URL still serves the `create-next-app` scaffold. Section
+11 says "done means deployed", so a gate met on a laptop is not met.
+
 | # | Gate | Status |
 |---|---|---|
-| 1 | A visitor with a key generates an image | Server path proven on the deployed site on 2026-08-22. No interface |
-| 2 | That visitor edits it and gets a child | Server path proven live. No interface |
-| 3 | A second edit makes a sibling, and both survive | Server path proven live. No interface |
+| 1 | A visitor with a key generates an image | **Met locally**, slice 3 on 2026-08-23. Two real frames seen on screen. Waits on a deploy |
+| 2 | That visitor edits it and gets a child | Server path proven live. No interface yet — slice 5 |
+| 3 | A second edit makes a sibling, and both survive | Server path proven live. No interface yet — slice 5 |
 | 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
-| 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card |
-| 6 | A page reload restores the tree | `GET /api/nodes` and the stream route support it. No interface |
-| 7 | Demo mode works with no key | Not started |
-| 8 | Lighthouse accessibility 95, full keyboard operation | Not started |
-| 9 | Live at an HTTPS URL | **Met.** <https://sheet.holisticagency.com>, Let's Encrypt certificate, and the README names it |
+| 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card yet — slice 6 |
+| 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. Waits on a deploy |
+| 7 | Demo mode works with no key | Not started — slice 8 |
+| 8 | Lighthouse accessibility 95, full keyboard operation | Not started — slice 9, which is also where the deploy runs |
+| 9 | Live at an HTTPS URL | **Met** in the letter. <https://sheet.holisticagency.com> answers with a Let's Encrypt certificate and the README names it — but the page it serves is the scaffold |
 
 ---
 

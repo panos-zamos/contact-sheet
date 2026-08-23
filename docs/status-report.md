@@ -1,4 +1,182 @@
-# Status report — Saturday 2026-08-22, 16:30 CEST
+# Status report
+
+Two dated snapshots, newest first. Neither is rewritten after the fact — the
+Saturday one is the record of what was known on Saturday, and it is left as it
+stands.
+
+- [Sunday 2026-08-23, 14:30 CEST](#sunday-2026-08-23-1430-cest) — the interface
+- [Saturday 2026-08-22, 16:30 CEST](#saturday-2026-08-22-1630-cest) — the machine
+
+The running record of the work is [progress.md](progress.md). The inventory of
+what exists is [README.md](README.md). Neither is repeated here.
+
+---
+
+# Sunday 2026-08-23, 14:30 CEST
+
+**One line: the interface exists and none of it is deployed.** Four of the ten
+slices are built, tested and committed. The URL in the README still serves the
+`create-next-app` scaffold.
+
+---
+
+## 1. The thing to read first
+
+`mvp.md` section 11 opens with four words that change how this table must be
+read: **"Done means deployed."** It then says, in its own italics, *not when it
+runs locally*.
+
+The last deploy ran on **Saturday afternoon**. Every slice built today lives on
+one laptop. So `https://sheet.holisticagency.com` answers 200, serves a valid
+certificate, and draws a page titled **"Create Next App"** — not the shell, not
+the key panel, not the column browser.
+
+That is not a defect. It is a deploy that has not been run. But it means every
+gate below that says *met* is met **on this machine**, and section 11 does not
+accept that. The deploy is scheduled for slice 9, which is where the Lighthouse
+gate needs it. **If the weekend runs out before slice 9, deploy anyway.**
+
+---
+
+## 2. The section 11 gate
+
+Nine gates. **Two are met on the deployed site. Three more are met locally and
+wait only on a deploy.**
+
+| # | Gate | State |
+|---|---|---|
+| 1 | A visitor with a key generates an image | **Met locally.** Slice 3. Two real frames seen on screen. Not deployed |
+| 2 | An edit makes a child | Not started. Slice 5 |
+| 3 | A second edit makes a sibling, both survive | Not started. Slice 5 |
+| 4 | Every image still loads thirty minutes later | **Met.** Proved Saturday at 3 h 58 min |
+| 5 | A moderated prompt gives a neutral card | Not started. Slice 6 |
+| 6 | A reload restores the tree, generating nodes included | **Met locally.** Slice 4. Read off the screen at `1:39` and `4:29`. Not deployed |
+| 7 | Demo mode with no key | Not started. Slice 8 |
+| 8 | Lighthouse accessibility 95, full keyboard | Not started. Slice 9 |
+| 9 | Live at an HTTPS URL, named in the README | **Met**, but the live page is the scaffold. See section 1 |
+
+Saturday counted three met. Today counts two firmly met and two more standing
+behind a deploy. **Gate 9 has quietly weakened**: it was true on Saturday in
+both letter and spirit, and today the letter holds while the spirit does not.
+
+---
+
+## 3. What was built today
+
+Four slices, eleven commits, no branch. Tests went **39 → 104**.
+
+| # | Slice | Closes | Verified |
+|---|---|---|---|
+| 1 | The shell and the palette | — | Built by hand, committed this morning |
+| 2 | Key entry and the credit balance | — | Three paths driven in Chrome against a production build |
+| 3 | One frame, end to end | Gate 1 | Two real generations, seen on screen |
+| 4 | The column browser | Gate 6 | Column geometry measured in Chrome, not inferred |
+
+Each slice was built by its own subagent, verified here against lint, types,
+tests, a production build and a code review, then committed and closed. Every
+agent wrote its own reasoning into `.agents/trace/trace-1.jsonl`, which now
+carries 148 steps.
+
+---
+
+## 4. What the work found
+
+Nineteen defects surfaced across four code reviews. **Eleven are fixed. Five are
+open by decision. Three were about the deploy script and are recorded on the
+issue that will deploy.** The ones worth a reviewer's attention:
+
+1. **The vendor never answers 401.** `GET /v1/credits` returns **403** for a key
+   it does not know and **422** for one it cannot parse. The route tested for
+   401 alone, so *every rejected key* reached the visitor as "Could not reach
+   Black Forest Labs." The issue's own premise was wrong about the vendor, and
+   only a live call found it.
+2. **The give-up clock destroyed the frame it protects.** A restart drops every
+   key from memory, the frame waits, and after ten minutes the worker called it
+   `Error` — which is terminal, so entering the key could never revive it. The
+   comment beside the code said nothing is lost except the wait.
+3. **Fixing that leaked a timer per frame, for ever.** The fix pushed the clock
+   forward on every keyless tick, so it could never fire at all. A worker that
+   nothing watches is now reaped rather than failed.
+4. **A message promised that nothing was spent.** The route inserts the frame
+   and starts the worker *before* it answers, so a lost response leaves a frame
+   that is running and will be billed.
+5. **The elapsed clock drew `60.0s`** — a reading the format has no meaning for.
+   Rounding happened after the branch, not before it.
+
+Items 2 and 3 are the same code, fixed twice, in opposite directions. That is
+worth saying plainly rather than presenting as one clean fix.
+
+---
+
+## 5. Open by decision, not by oversight
+
+| | What | Why it is open |
+|---|---|---|
+| 1 | **The poller can bill a generation twice.** A network failure after the vendor accepts a task makes the next tick resend the identical body | Needs an idempotency design, and the vendor may not support one. Needs a network failure at an exact moment |
+| 2 | **One stream per frame meets the six-connection cap on HTTP/1.1** | Production runs behind Caddy over HTTP/2 and never meets it. A dev-loop annoyance |
+| 3 | **The concurrency ceiling is global but documented as per-key** | One visitor can throttle another. Low impact at this scale |
+| 4 | **`IMAGE_TAG` is not forwarded to the droplet** | A tagged deploy starts a stale image and reports success. On issue #9 |
+| 5 | **`deploy.sh --via` with no value exits silently** | Cosmetic. On issue #9 |
+
+---
+
+## 6. What is left
+
+Six slices. Five of the nine gates depend on them.
+
+| # | Slice | Closes | Weight |
+|---|---|---|---|
+| 5 | Edit and vary | Gates 2, 3 | The two gates that make it a tree rather than a list |
+| 6 | The held states | Gate 5 | Small. Four cards and their actions |
+| 7 | The whole-tree minimap | — | **The designated cut.** Closes no gate |
+| 8 | Demo mode | Gate 7 | Needs a serving path that works with no session cookie |
+| 9 | Keyboard and accessibility | Gate 8 | **Do not cut.** A stated gate, and the deploy lives here |
+| 10 | The README and the write-up | — | The first thing a reviewer reads |
+
+### If time runs short
+
+Cut **slice 7** first — it closes no gate and its own issue says so. Then reduce
+slice 8 rather than dropping it, because gate 7 is a gate and demo mode is how
+most visitors will ever see the product.
+
+**Do not cut slice 9**, and do not let the deploy slide with it. Two gates are
+already sitting locally with nothing but a deploy between them and being real.
+
+---
+
+## 7. Money
+
+| | |
+|---|---|
+| Credits at the start of the weekend | 1,959 |
+| Spent by Saturday 16:30 | 10.5 credits |
+| Spent today | 12 credits — four real generations across slices 3 and 4 |
+| **Spent in total** | **22.5 credits, about $0.23** |
+| Infrastructure added | **None** |
+
+The figure for today is derived from the slice records, not read back from the
+vendor.
+
+---
+
+## 8. Three things that still need you
+
+These were raised on Saturday and no action against them is recorded. They are
+repeated because none of them expires.
+
+| | What | Why it matters |
+|---|---|---|
+| 1 | **Rotate the DigitalOcean token.** A full `dop_v1_` personal access token was printed into a session transcript | It reaches the whole account: droplets, DNS, registry, billing |
+| 2 | **The Caddy site block exists on the droplet only.** The a-apps repository does not know it must be there | The next a-apps deploy that copies its Caddyfile takes this site off the internet, and the cause will look unrelated. Edit that file **in place** — a `mv` or an `scp` over it leaves Caddy serving the old inode, silently |
+| 3 | **Two gigabytes of swap.** The droplet has none | Nothing is wrong today. The cheapest insurance available against a spike |
+
+---
+---
+
+# Saturday 2026-08-22, 16:30 CEST
+
+> Left exactly as written on Saturday afternoon. Where it disagrees with the
+> Sunday snapshot above, the Sunday one is current.
 
 Read this for where the weekend stands and what happens next. The inventory of
 what exists lives in [README.md](README.md) and is not repeated here.

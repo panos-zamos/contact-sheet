@@ -1,7 +1,13 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slices 1 to 4 of ten are done, and gates 1 and 6 are met.**
+started. Slices 1 to 4 of ten are done, and gates 1 and 6 are met on this
+machine.**
+
+**Nothing built today is deployed.** Section 11 opens with "done means
+deployed", so a gate met on a laptop is not met. The last deploy ran on Saturday
+afternoon and the live URL still serves the `create-next-app` scaffold. The
+deploy is scheduled for slice 9, where the Lighthouse gate needs it.
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:

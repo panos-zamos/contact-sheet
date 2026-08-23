@@ -66,13 +66,16 @@ network that stack already made. Two rules keep them apart:
 2. **`scripts/deploy.sh` does not pass `--remove-orphans`.** A one service
    stack has no orphan to remove, so the flag can only do harm.
 
-**The Caddy site block lives on the droplet only.** `/opt/a-apps/deploy/Caddyfile`
-is the running copy, and it already differs from the copy in the a-apps
-repository. `deploy/Caddyfile.sheet` here is the source of truth for the block,
-but the a-apps repository does not know the block must exist. Anyone who deploys
-that repository's Caddyfile over the droplet copy takes this site off the
-internet, and the cause will look unrelated. The block belongs in the a-apps
-repository as well.
+**The Caddy site block now lives in two repositories.**
+`/opt/a-apps/deploy/Caddyfile` is the running copy. `deploy/Caddyfile.sheet` here
+is the source of truth for the block, and the a-apps repository carries the same
+block in its own `deploy/Caddyfile` since commit `2d74a3b`. A deploy of that
+repository's Caddyfile no longer takes this site off the internet.
+
+Two copies can still drift apart. Compare them before you change either one. The
+a-apps file also holds the apex page and the `/todo` and `/projects` routes, and
+it differs from the droplet in one line: the droplet reads `{$DOMAIN:localhost}`
+where the repository reads `{$DOMAIN}`.
 
 Two cautions about the a-apps stack, found while deploying and not fixed here:
 
@@ -121,6 +124,13 @@ docker exec a-apps-caddy caddy reload   --config /etc/caddy/Caddyfile
 
 A reload keeps the certificate the apex already holds and drops no connection.
 Recreating the container would do both.
+
+**Edit that file in place.** It is mounted into the container as a single file,
+so the container holds the inode and not the path. A `mv` or an `scp` onto the
+path gives the host a new file while the container keeps the old one. The reload
+above then answers `config is unchanged` and exits 0, and nothing changes. Only a
+restart of the container attaches the mount again. To recover without one,
+`docker cp` the host file into the container and reload from that copy.
 
 ## Checks after a deploy
 

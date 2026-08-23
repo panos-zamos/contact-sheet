@@ -38,7 +38,14 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/nodes/[id]/stre
 
       // Whatever the node is now, say so before anything else. A client that
       // reconnects must not have to wait for the next status change.
-      send('state', node);
+      //
+      // `elapsedMs` rides along, measured here and not in the browser, because
+      // a browser clock can be minutes off and `created_at` is server time. On
+      // FLUX.2 the status can stay Pending from the first poll to the last, so
+      // the worker emits no status event in between and this is the only
+      // reading a reloaded page gets. See startedAtFromServer in
+      // src/lib/elapsed.ts.
+      send('state', { ...node, elapsedMs: Date.now() - node.created_at });
       if (TERMINAL.has(node.status)) { close(); return; }
 
       // The node is not terminal, so a worker exists or is started here. It

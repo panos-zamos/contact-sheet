@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCredits,
   formatSpend,
+  generateOutcomeFor,
+  generateUnreachable,
   outcomeFor,
   unreachableOutcome,
 } from '@/lib/key-outcome';
@@ -89,6 +91,70 @@ describe('outcomeFor', () => {
 describe('unreachableOutcome', () => {
   it('is an outage that keeps the field', () => {
     expect(unreachableOutcome()).toMatchObject({ kind: 'outage', clearField: false });
+  });
+});
+
+describe('generateOutcomeFor', () => {
+  it('calls an empty prompt empty and keeps what was typed', () => {
+    expect(generateOutcomeFor(400, { error: 'A prompt is required.' })).toMatchObject({
+      kind: 'empty',
+      message: 'A prompt is required.',
+      clearField: false,
+    });
+  });
+
+  it('calls a 401 a missing key, never a rejected one', () => {
+    // The nodes route answers 401 before it calls the vendor, so nothing here
+    // was checked and nothing was rejected.
+    expect(generateOutcomeFor(401, { error: 'Enter your API key first.' })).toMatchObject({
+      kind: 'no-key',
+      message: 'Enter your API key first.',
+      clearField: false,
+    });
+  });
+
+  it('groups the three parent faults, which belong to an edit', () => {
+    for (const status of [404, 409, 410]) {
+      expect(generateOutcomeFor(status, {})).toMatchObject({ kind: 'parent' });
+    }
+  });
+
+  it('treats an unknown status as an outage', () => {
+    expect(generateOutcomeFor(500, {})).toMatchObject({ kind: 'outage' });
+    expect(generateOutcomeFor(0, null)).toMatchObject({ kind: 'outage' });
+  });
+
+  it('never clears the prompt, whatever went wrong', () => {
+    for (const status of [400, 401, 404, 409, 410, 500]) {
+      expect(generateOutcomeFor(status, {}).clearField).toBe(false);
+    }
+    expect(generateUnreachable().clearField).toBe(false);
+  });
+
+  it('never promises that nothing was spent', () => {
+    // The route inserts the node and starts the worker before it answers, so a
+    // failure the browser sees can still leave a frame that bills. Telling the
+    // visitor otherwise buys a second render.
+    for (const status of [400, 401, 404, 409, 410, 500, 502]) {
+      const outcome = generateOutcomeFor(status, {});
+      expect(`${outcome.message} ${outcome.hint}`).not.toMatch(/nothing was spent|no charge|free/i);
+    }
+    const lost = generateUnreachable();
+    expect(`${lost.message} ${lost.hint}`).not.toMatch(/nothing was spent|no charge|free/i);
+    // An answer that never arrived must send the visitor to look, not to retry.
+    expect(lost.hint).toMatch(/reload/i);
+  });
+
+  it('borrows no words from the key panel', () => {
+    const key = outcomeFor(401, {});
+    const generate = generateOutcomeFor(401, {});
+    expect(generate.label).not.toBe(key.kind === 'accepted' ? '' : key.label);
+    expect(generate.hint).not.toBe(key.kind === 'accepted' ? '' : key.hint);
+  });
+
+  it('falls back to its own wording when the body carries no message', () => {
+    expect(generateOutcomeFor(400, {}).message).toBe('A prompt is required.');
+    expect(generateOutcomeFor(401, { error: '  ' }).message).toBe('Enter your API key first.');
   });
 });
 

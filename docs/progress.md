@@ -1,7 +1,7 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slices 1 and 2 of ten are done.**
+started. Slices 1, 2 and 3 of ten are done, and gate 1 is met.**
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:
@@ -26,7 +26,7 @@ slice closes.
 |---|---|---|---|---|
 | 1 | The shell and the palette | [#1](https://github.com/panos-zamos/contact-sheet/issues/1) | — | **Done** 2026-08-22 |
 | 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | **Done** 2026-08-23 |
-| 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | Not started |
+| 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | **Done** 2026-08-23 |
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | Not started |
 | 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | Not started |
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | Not started |
@@ -177,6 +177,76 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 
 ---
 
+### 2026-08-23 — slice 3, one frame end to end
+
+Issue [#3](https://github.com/panos-zamos/contact-sheet/issues/3). Every
+acceptance criterion is met, and **gate 1 is closed** — a visitor with a key
+generates an image. Two real frames were generated and seen on screen, for 6
+credits, about six US cents.
+
+| File | What changed |
+|---|---|
+| `src/lib/node.ts` | The node vocabulary, in a module that imports nothing |
+| `src/lib/db.ts` | Re-exports that vocabulary, so server code keeps one import |
+| `src/lib/frame-view.ts` | Which drawn state a row is in, and whether its clock runs |
+| `src/components/frame-tile.tsx` | The tile, ported from the drawn design |
+| `src/components/composer.tsx` | One field and one Generate button |
+| `src/components/sheet.tsx` | The grid, one stream per unfinished frame, and the clock anchoring |
+| `src/lib/key-outcome.ts` | Extended with a second table for the nodes route |
+| `src/app/api/nodes/[id]/stream/route.ts` | The `state` event carries `elapsedMs` |
+
+#### The decision that shaped the slice
+
+**`TERMINAL` is a value, not a type.** It lived in `src/lib/db.ts`, which opens
+SQLite when the module loads, so a browser component could not read it without
+pulling the database into the client bundle. It moved to `src/lib/node.ts`,
+which imports nothing, and `db.ts` re-exports it. The build proves the split
+held: `/` still prerenders as static.
+
+#### What the work found
+
+**A frame can run from `Pending` to `Ready` with no status event at all.** The
+worker emits a status event only when the status changes, and on FLUX.2
+`progress` is always null. A reloaded page therefore had nothing to anchor its
+clock to. The `state` event the stream opens with now carries `elapsedMs`,
+measured on the server. The browser clock is never the source — it can be
+minutes off.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+75 cases, up from 57.
+
+The clock was proved across a reload with real numbers: 3.3s before, 5.3s
+after, with 2.200s of wall clock between the readings. A clock that restarted
+would have read about 0.5s. The minute form was proved at no cost, by writing a
+`Pending` row 95 seconds old into a scratch database and reading `1:52` off the
+tile.
+
+#### Found beside the slice, and fixed
+
+A high-effort code review found seven defects. Four were fixed:
+
+1. **`formatElapsed` drew `60.0s`** — a reading the format has no meaning for.
+   `toFixed(1)` rounded after the branch read the raw value, so 59_950 ms to
+   59_999 ms fell in the seconds form and rounded up. It now rounds to tenths
+   first, so the reading and the branch read the same number.
+2. **A message claimed "Nothing was spent"** when a generation failed to
+   answer. `POST /api/nodes` inserts the frame and starts the worker before it
+   responds, so a lost response leaves a frame that is running and will be
+   billed. The message now says the frame may have started.
+3. **A stream that closed on a status was never reopened.** The dead entry
+   stayed in the open-streams map, so the guard refused every reopen for the
+   life of the page while the tile counted up with nothing listening. The entry
+   now leaves the map and a doubling backoff reopens it.
+4. **`resumeSession` returned a structural zero.** The sheet opens a stream for
+   every unfinished frame at mount, which registers a worker before any key
+   exists, so the "frames already running" skip added in slice 2 skipped
+   everything. The count is now every unfinished frame the key unblocks, and
+   the route sends 0 when the session already held a key.
+
+---
+
 ### 2026-08-23 — the give-up clock destroyed the frame it protects
 
 `src/lib/poller.ts` read the ten-minute give-up clock **before** the key check.
@@ -200,16 +270,27 @@ first and fails there, which proves it covers the defect and not the fix.
 
 ## What is left
 
-### Open defects, both older than slice 2
+### Open defects
 
-1. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
+1. **`src/lib/poller.ts` can bill a generation twice.** A failure from
+   `bfl.create` that is not a `BflError` — a socket reset, a timeout — is
+   treated as retryable. If the vendor accepted the task and the response was
+   lost, the next tick sends the identical body again: two tasks billed, and the
+   first orphaned with no `polling_url`. It needs an idempotency design and the
+   vendor may not support one. **Logged on purpose, not fixed.** It needs a
+   network failure at an exact moment.
+2. **One stream per frame meets the six-connection cap on HTTP/1.1.** In
+   `next dev` over plain HTTP the seventh frame stalls everything, images
+   included. Production runs behind Caddy over HTTP/2 and never meets the cap,
+   so this is a dev-loop annoyance. **Left as it is.**
+3. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
    remote command passes `IMAGE` alone, so Compose falls back to `latest` from
    the droplet `.env`. `IMAGE_TAG=v2 ./scripts/deploy.sh` builds and ships `v2`,
    then starts a stale `latest` and reports success. This matters at slice 9.
-2. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
+4. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
    `shift` fails under `set -e` before the usage message can print.
 
-Both are recorded on issue
+The last two are recorded on issue
 [#9](https://github.com/panos-zamos/contact-sheet/issues/9), which is the slice
 that deploys and can prove the fix.
 
@@ -218,7 +299,7 @@ log entry below.
 
 ### The rest
 
-1. **Eight slices**, from the first frame to the write-up. Seven of the nine
+1. **Seven slices**, from the column browser to the write-up. Six of the nine
    section 11 gates depend on them.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.

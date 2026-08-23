@@ -49,7 +49,11 @@ while [ $# -gt 0 ]; do
     --via) shift; VIA="${1:-}" ;;
     *) echo -e "${RED}Unknown option: $1${NC}" >&2; exit 1 ;;
   esac
-  shift
+  # Guard this shift. An option that takes a value has already consumed the
+  # last argument, so a bare `shift` here returns 1 and `set -e` stops the
+  # script before the check below can print why. `./scripts/deploy.sh --via`
+  # exited 1 with no output at all.
+  if [ $# -gt 0 ]; then shift; fi
 done
 
 case "$VIA" in
@@ -91,7 +95,7 @@ if [ "$VIA" = "ssh" ]; then
 else
   echo -e "${GREEN}Pushing to $REGISTRY${NC}"
   for t in "${TAGS[@]}"; do docker push "$t"; done
-  remote "cd $DEPLOY_PATH/deploy && docker compose pull"
+  remote "cd $DEPLOY_PATH/deploy && IMAGE=$IMAGE IMAGE_TAG=$IMAGE_TAG docker compose pull"
 fi
 
 # The compose file travels with the image. Without this, a change to it is
@@ -102,8 +106,12 @@ scp "${SSH_OPTS[@]}" -q "$REPO_ROOT/deploy/docker-compose.yml" "$DEPLOY_HOST:$DE
 echo -e "${GREEN}Restarting on $DEPLOY_HOST${NC}"
 # No --remove-orphans. A one service stack has no orphan to remove, and the
 # flag deletes every container Compose believes belongs to this project.
+# IMAGE_TAG travels with IMAGE. Compose reads the shell environment before it
+# reads `.env`, and the droplet `.env` pins `IMAGE_TAG=latest`. Without this
+# line, `IMAGE_TAG=v2 ./scripts/deploy.sh` built and shipped v2, started the
+# stale `latest`, and reported a successful deploy.
 remote "cd $DEPLOY_PATH/deploy \
-  && IMAGE=$IMAGE docker compose up -d \
+  && IMAGE=$IMAGE IMAGE_TAG=$IMAGE_TAG docker compose up -d \
   && docker image prune -f >/dev/null \
   && docker compose ps"
 

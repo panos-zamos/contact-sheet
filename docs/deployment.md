@@ -40,10 +40,67 @@ the health check.
 | `deploy/Caddyfile.sheet` | The site block to append to `/opt/a-apps/deploy/Caddyfile`. |
 | `scripts/deploy.sh` | Build, ship, restart, check. |
 
+## Try the image here first
+
+The droplet is not the place to find out that the image is wrong. Run the same
+image on this machine, the way the droplet runs it, before you deploy:
+
+```bash
+docker build -t contact-sheet:preflight .
+docker volume create cs-preflight-data
+docker run -d --name cs-preflight -p 127.0.0.1:3103:3003 \
+  -v cs-preflight-data:/app/data contact-sheet:preflight
+
+curl -s http://127.0.0.1:3103/api/health                       # {"ok":true}
+curl -s http://127.0.0.1:3103/ | grep -o '<title>[^<]*</title>'  # Contact Sheet
+docker exec cs-preflight node -e \
+  "fetch('http://127.0.0.1:3003/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+docker rm -f cs-preflight && docker volume rm cs-preflight-data
+docker image rm contact-sheet:preflight
+```
+
+Four points matter here:
+
+1. **Tag it `preflight`, never `latest`.** A test build left on `latest` is what
+   the next `./scripts/deploy.sh --no-build` ships.
+2. **Port 3103, not 3000.** A Next development server holds 3000.
+3. **A named volume, not a bind mount.** The image chowns `/app/data` to uid
+   1000. An empty named volume takes that ownership from the image, while a host
+   directory arrives owned by root and the health check then fails on
+   permissions rather than on anything real.
+4. **The third check is the compose health check, word for word.** That command,
+   and not `curl`, is what makes the droplet call the container healthy.
+
+Measured on 2026-08-23 from commit `0181f88`: the image is **280 MiB**, and
+`docker save | gzip -1` is **110 MB** on the wire. The droplet holds 957 MB of
+memory and no swap, and `docker load` streams, so the memory is not the
+constraint. Disk is.
+
 ## Two tags on every deploy
 
 `latest` is what the droplet runs. The short commit hash is the tag you name
-when you must go back:
+when you must go back. Both tags travel in the same archive, so the droplet
+already holds the previous commit and a rollback needs no new build:
+
+```bash
+IMAGE_TAG=<commit> ./scripts/deploy.sh --no-build
+```
+
+`IMAGE_TAG` now reaches the droplet. It did not before: the script honoured the
+variable when it built and shipped the image, then started `latest` and reported
+a successful deploy. Compose reads the shell environment before it reads `.env`,
+so the value on the command line wins over the `IMAGE_TAG=latest` in the droplet
+`.env`, and that file stays as it is.
+
+**A tag started this way is not sticky.** The droplet `.env` still pins
+`latest`, and nothing on the droplet moves the `latest` tag onto the image you
+rolled back to. A later bare `docker compose up -d` in
+`/opt/contact-sheet/deploy` therefore returns the site to `latest` without
+saying so. After a rollback, either deploy again from the laptop or write the
+tag into the droplet `.env` by hand.
+
+The same rollback from the droplet itself, when the laptop is not to hand:
 
 ```bash
 ssh root@holisticagency.com

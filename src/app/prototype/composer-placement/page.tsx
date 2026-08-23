@@ -29,7 +29,7 @@
 */
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import './prototype.css';
 
 const VARIANTS = [
@@ -62,15 +62,16 @@ const NEWER: Frame[] = [
   { n: '031', img: '/prototype/n002.jpg', prompt: '', edits: 'no edits' },
 ];
 
-function Card({ frame, tier, selected, onSelect, children }: {
+function Card({ frame, tier, selected, onSelect, cardRef, children }: {
   frame: Frame;
   tier: 272 | 544;
   selected?: boolean;
   onSelect?: () => void;
+  cardRef?: React.RefObject<HTMLDivElement | null>;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="card" onClick={onSelect}>
+    <div className="card" ref={cardRef} onClick={onSelect}>
       <div className={`tile s${tier}${selected ? ' is-selected' : ''}`} data-status="Stored">
         <img src={frame.img} alt={`Frame ${frame.n}`} />
         {selected && <span className="notch" aria-hidden="true" />}
@@ -157,6 +158,13 @@ function Prototype() {
   const [picked, setPicked] = useState(1);
   const selected = SIBLINGS[picked];
 
+  // browser.tsx does the same on every change of selection. Without it the
+  // prototype would show a detachment the real app does not have.
+  const selCard = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    selCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [picked, variant]);
+
   const go = useCallback((step: number) => {
     const i = VARIANTS.findIndex((v) => v.key === variant);
     const next = VARIANTS[(i + step + VARIANTS.length) % VARIANTS.length].key;
@@ -198,6 +206,7 @@ function Prototype() {
                   tier={544}
                   selected={i === picked}
                   onSelect={() => setPicked(i)}
+                  cardRef={i === picked ? selCard : undefined}
                 >
                   {variant === 'B' && i === picked && <SelBlock frame={f} />}
                 </Card>
@@ -227,6 +236,7 @@ function Prototype() {
             <img src={selected.img} alt="" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <span className="who">Acting on frame {selected.n}</span>
+              <p className="prompt truncate">{selected.prompt}</p>
               <Composer target={selected} />
             </div>
           </div>

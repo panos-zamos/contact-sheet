@@ -243,7 +243,11 @@ measure **48px**.
 The privacy paragraph left with the tall block. The prompt phase makes the same
 statement above the field, which the visitor has just read, so the repeat cost
 90px and said nothing new. **This is a content change and not only a layout
-change.**
+change**, and it removes two things and not one. The rate — *at one US cent a
+credit* — went with the paragraph, and it is now written nowhere. The row still
+says `— about $47.22`, so the money is there and the arithmetic behind it is
+not. **This needs a decision:** put the rate back in the row, or let the dollar
+figure stand alone.
 
 #### 3. `Use a different key` had no way back
 

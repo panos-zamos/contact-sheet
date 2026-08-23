@@ -24,3 +24,8 @@ tsconfig.tsbuildinfo
 
 # design canvas build output - re-seeded from the .dc.html sources
 design/contact-sheet-interface.html
+
+# Nothing temporary may sit in public/. Everything there is served at the
+# site root, so a scratch file left behind is published by the next deploy.
+# An axe-core build was in public/ twice during the accessibility work.
+public/*-tmp.*

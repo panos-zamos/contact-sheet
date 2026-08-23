@@ -33,3 +33,7 @@ tsconfig.tsbuildinfo
 npm-debug.log*
 *.log
 .DS_Store
+
+# public/ is copied whole into the runner stage. A temporary file left there
+# would be served at the site root. See the same rule in .gitignore.
+public/*-tmp.*

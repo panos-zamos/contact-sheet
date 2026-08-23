@@ -46,7 +46,7 @@ behind it.
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | **Done** 2026-08-23. Gate 5 is met against a fixture row, and no live moderated generation exists |
 | — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 9 | **Done** 2026-08-23. The interface is live. Gates 1, 2, 3, 5 and 6 need a key on the deployed site and are not seen there yet |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | **Cut** 2026-08-23. It closes no gate, and the column browser answers the question it was for |
-| 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | **Done** 2026-08-23. Gate 7 is closed. Seven real frames, copied out of `data/` and committed. Not deployed yet |
+| 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | **Done** 2026-08-23 and deployed. Gate 7 is closed on the deployed site. Seven real frames, copied out of `data/` and committed |
 | 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | Not started |
 | 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | Not started |
 
@@ -193,6 +193,26 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
 
 ---
+
+### 2026-08-23 — the second deploy, demo mode
+
+Demo mode is live. The image grew from 294 MB to 296 MB, which is the seven
+prepared JPEGs.
+
+The one thing slice 8 could not prove on this machine was proved before the
+deploy and again after it: `public/demo/` reaches the served root of the
+production image. All seven files answer 200 at full byte length inside the
+container, and again over HTTPS with no cookie. The guard they must not weaken
+holds — `/i/{imageId}` answers 401 with no cookie and 401 to a made-up one.
+
+The bytes that were checked are the bytes that shipped: the image was built,
+run, health-checked with the compose command, and then sent with `--no-build`.
+
+`a-apps-caddy`, `a-apps-projects` and `a-apps-todo-list` were up 23 and 31 hours
+before the deploy and up after it.
+
+**Gate 7 is the first gate met on the deployed site**, because it is the only
+one that needs no key.
 
 ### 2026-08-23 — the deploy
 

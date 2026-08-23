@@ -1,20 +1,20 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slices 1 to 5 of ten are done, and gates 1 and 6 are met on this
-machine. Gates 2 and 3 wait on a key.**
+started. Slices 1 to 5 of ten are done, and gates 1, 2, 3 and 6 are met on this
+machine.**
 
 **Nothing built today is deployed.** Section 11 opens with "done means
 deployed", so a gate met on a laptop is not met. The last deploy ran on Saturday
 afternoon and the live URL still serves the `create-next-app` scaffold. The
-deploy is scheduled for slice 9, where the Lighthouse gate needs it.
+deploy is its own step, between slices 6 and 7.
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:
 
 - [README.md](README.md) holds the component inventory — every part, its file,
   and whether it is built, planned or undecided. It also holds the `mvp.md`
-  section 11 gate table. Two of the nine gates are met, and the other seven wait
+  section 11 gate table. Six of the nine gates are met, and the other three wait
   on the interface.
 - [status-report.md](status-report.md) is a dated snapshot from Saturday
   afternoon, written for a reader who wants the weekend in one read. It is not
@@ -40,7 +40,7 @@ behind it.
 | 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | **Done** 2026-08-23 |
 | 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | **Done** 2026-08-23 |
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
-| 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Built** 2026-08-23. Gates 2 and 3 wait on a key |
+| 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Done** 2026-08-23. Gates 2 and 3 are met on this machine |
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | Not started |
 | — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 1, 2, 3, 5, 6, 9 on the deployed site | Not started |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | Not started |
@@ -308,6 +308,100 @@ Wrapping only the selected option in a group makes the option set
 heterogeneous. Some assistive technology counts the group and reports
 "1 of 4" wrongly. **Slice 9 fixes it** with `aria-posinset` and `aria-setsize`
 on every option, which makes the count explicit and takes the guess away.
+
+#### The follow-up, later the same day
+
+The entry above stands as the record of the day. The review that came after it
+overturned part of what follows.
+
+**Placement note 2 of the issue was wrong.** The `role="group"` inside the
+column `listbox` cures `nested-interactive` and raises a different rule instead,
+at **critical** impact. Measured with axe-core 4.13.0 in the running page:
+
+```
+div.col-list[role="listbox"][aria-labelledby="cs-col-0"]
+  aria-required-children:
+  "Element has children which are not allowed: [role=status], input, button"
+```
+
+axe does not read the direct children of a listbox only. It flattens through the
+group and collects every role-bearing descendant, so the group hid nothing. A
+group is a legal child of a listbox. The composer's field, its buttons and its
+`role="status"` are not. Lighthouse runs the same audit, and gate 8 is a
+Lighthouse accessibility score of 95.
+
+**The column is a plain `list` now.** Every card sits in a `role="listitem"` of
+its own, so the list holds no child that is not a listitem. The card is a
+`role="button"`, because pressing it moves the browser and that is what a button
+does. `aria-current="true"` replaces `aria-selected`, which a button does not
+take, and it is absent rather than `false` on a frame that is off the path. Two
+open questions close with the change:
+
+1. The `aria-posinset` and `aria-setsize` work that this slice handed to slice 9
+   is void. A real list computes the position from the DOM, so the count needs
+   no help from the author.
+2. `nested-interactive` stays clean. A `listitem` is not a widget role, so the
+   composer inside it breaks no rule.
+
+**Enter on a card dropped the focus to the body.** The group wrapper changed the
+element type at the selected position, so the selected card unmounted and
+remounted on every key press. The card unmounts on the wider move as well,
+because each column is keyed by its distance from the selection, and a move up
+or down the tree slides the window. The `[selectedId]` effect now puts the focus
+back on the card the visitor chose by key, beside the `wantsField` flag that
+serves the pointer. The keyboard path still never touches the prompt field,
+which is what decision 3 asks and what the arrows of slice 9 need.
+
+**Gates 2 and 3 are met.** Panos ran the interface with his own key on
+2026-08-23. Gate 2: the root `n_WhJsl_8d`, "group of people looking at the big
+moon", got the child `n_I8bsxrEu`, "with flying aircraft over", at seed
+3034057105. Gate 3: one press of `Vary this` made `n_fq_xJV7m`, a second child of
+the **same root** with the **same prompt**, at seed 3767674380, 19 seconds later.
+Two more frames deepen from the first child. All seven frames are `Stored` and
+hold an image. Section 11 still says done means deployed.
+
+#### Checked after the follow-up
+
+| File | What changed |
+|---|---|
+| `src/components/browser.tsx` | `role="list"`, a `listitem` around every card, and the focus restore for the keyboard path |
+| `src/components/frame-tile.tsx` | `role="button"` and `aria-current` in place of `role="option"` and `aria-selected` |
+| `src/app/globals.css` | `.item` carries the flex column and `flex: none`. `.sel-group` keeps the bottom padding only |
+
+axe-core 4.13.0 in the running page, against the five-frame tree:
+`aria-required-children` is gone. Two violations are left, and both belong to
+slice 9 — colour contrast on 12 nodes, and no level-one heading. Every one of
+the 12 is the same foreground, `#6b645c`, at 3.3:1 or 3.37:1 against the two
+dark grounds, and 4.5:1 is what the rule asks. `[role=button] a, button, input,
+textarea, [tabindex]` counts **0**, every child of every column list is a
+`listitem`, and no element carries `aria-current="false"`.
+
+**axe does not flatten through a `listitem`, and that is the whole premise of
+the change.** The run was repeated with the root selected, which puts the
+composer inside a `listitem` inside `div[aria-labelledby="cs-col-0"]` and gives
+the same column list two items. `aria-required-children` did not come back.
+
+The `page-has-heading-one` rule carries the axe tags `cat.semantics` and
+`best-practice` and no WCAG tag at all, so it is very likely outside the
+Lighthouse accessibility category. If that holds, gate 8 reduces to the contrast
+work and the keyboard pass. Slice 9 should confirm it with a real Lighthouse
+run before it budgets for a heading.
+
+The drawn size of all five cards is unchanged: 68, 136, 136, 272 and 544 px.
+That is what `flex: none` on the wrapper buys — the wrapper is the flex child of
+the column now, and a shrinking wrapper would squash the tile inside it.
+
+The focus was measured with a real key press. Enter on the card of frame 002
+left the old card element disconnected and the focus on the new one, not on the
+body. Enter on the frame that is already selected leaves the focus where it is.
+A real pointer click still sends the focus to the prompt field. Space takes the
+same path and was measured with a dispatched key event, because the browser
+tool would not deliver a real space to the tab.
+
+**The focus after a Generate is still lost**, and it is still slice 9. That
+half is older than slice 5 — `disabled={sending}` on the prompt field drops the
+focus while the request runs, and the composer then remounts under the new
+child.
 
 ---
 

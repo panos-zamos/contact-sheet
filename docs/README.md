@@ -2,7 +2,7 @@
 
 Contact Sheet is a workspace for image generation where no version is ever lost.
 The product brief is [`../mvp.md`](../mvp.md). These documents describe the code
-that exists on 2026-08-22, and they mark clearly what the code does not do yet.
+that exists on 2026-08-23, and they mark clearly what the code does not do yet.
 
 It is live at **<https://sheet.holisticagency.com>**. The server is complete and
 the interface is not, so what answers there today is an API, not a product.
@@ -68,14 +68,14 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | The column browser — five columns, one per generation | `src/components/browser.tsx`, `src/lib/miller.ts` | Built. Slice 4. It replaces the sheet, the stage and the bar |
 | The tree, the window and the minimap projection | `src/lib/miller.ts` | Built. Ported from `design/miller-tree.js` |
 | The stream loop and the tree read | `src/lib/use-frames.ts` | Built. One `EventSource` per unfinished frame |
-| The composer | `src/components/composer.tsx` | Built. Slice 5 gave it the parent and the two sibling actions. It sits under the selected card, inside a `role="group"` with the option |
+| The composer | `src/components/composer.tsx` | Built. Slice 5 gave it the parent and the two sibling actions. It sits under the selected card, in the same `role="listitem"` as the card |
 | `Vary this` and `Start a new frame` actions | `src/components/composer.tsx` | Built. Slice 5. Both sit beside Generate in the selected block. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
 | The held states — moderation, error, not found | — | Planned, slice 6. Every tile already carries `data-status` |
 | The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
 | The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 put that button in the selected block instead |
 | Deepen or branch, measured | — | Planned, [#13](https://github.com/panos-zamos/contact-sheet/issues/13). It tests the rule that the selection follows the new child |
 | Demo mode with a prepared tree | — | Planned, slice 8 |
-| Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned, slice 9. The listbox structure and roving `tabIndex` are in place; the arrows and the focus pass are not |
+| Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned, slice 9. The list structure, the roving `tabIndex` and the focus after a key press are in place. What is left is the arrows, the focus lost after every Generate, and the colour contrast |
 | Visual direction | `design/miller-columns.html` | **Decided** on 2026-08-22 — Miller columns, a five-column browser. The three earlier directions are stale. See `design/handoff.md` |
 | Tree shape | — | **Settled by the direction.** The column browser never draws the whole tree at full size, so the question the outline answered does not arise |
 
@@ -86,7 +86,7 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 
 | Part | Status |
 |---|---|
-| Test suite — 39 cases over the client, the store and the worker | Built. All 39 pass on 2026-08-22 |
+| Test suite — 104 cases over the client, the store and the worker | Built. All 104 pass on 2026-08-23 |
 | CI — type check, lint, test, build | Built (`.github/workflows/ci.yml`) |
 | Interface design — six artboards | Built (`design/*.dc.html`) |
 | API probe scripts | Built (`scripts/probe-*.sh`) |
@@ -107,28 +107,28 @@ afternoon, so the live URL still serves the `create-next-app` scaffold. Section
 | # | Gate | Status |
 |---|---|---|
 | 1 | A visitor with a key generates an image | **Met locally**, slice 3 on 2026-08-23. Two real frames seen on screen. Waits on a deploy |
-| 2 | That visitor edits it and gets a child | Server path proven live. The interface is built — slice 5. **The browser half is unproven**: no key reached the machine, so no edit ran |
-| 3 | A second edit makes a sibling, and both survive | Server path proven live. The interface is built — slice 5, through a second Generate or one press of `Vary this`. **Unproven** for the same reason as gate 2 |
+| 2 | That visitor edits it and gets a child | **Met locally**, slice 5 on 2026-08-23. The root `n_WhJsl_8d`, "group of people looking at the big moon", got the child `n_I8bsxrEu`, "with flying aircraft over", at seed 3034057105. Two more frames deepen from that child. Waits on a deploy |
+| 3 | A second edit makes a sibling, and both survive | **Met locally**, slice 5 on 2026-08-23. One press of `Vary this` made `n_fq_xJV7m`, a second child of the **same root** with the **same prompt**, at seed 3767674380, 19 seconds after the first. Both are `Stored` and hold an image. Waits on a deploy |
 | 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
 | 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card yet — slice 6 |
 | 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. Waits on a deploy |
 | 7 | Demo mode works with no key | Not started — slice 8 |
-| 8 | Lighthouse accessibility 95, full keyboard operation | Not started — slice 9, which is also where the deploy runs |
+| 8 | Lighthouse accessibility 95, full keyboard operation | Not started — slice 9. The deploy moved ahead of it, to its own step between slices 6 and 7 |
 | 9 | Live at an HTTPS URL | **Met** in the letter. <https://sheet.holisticagency.com> answers with a Let's Encrypt certificate and the README names it — but the page it serves is the scaffold |
 
 ---
 
 ## Provenance
 
-These documents describe the working tree at commit `7f3f2b1`, "Send the compose
-file with every deploy", on 2026-08-22. The reasoning
-behind every commit is in `.agents/trace/trace-1.jsonl`.
+These documents describe the working tree on 2026-08-23, after slice 5 and the
+follow-up that made every column a `list`. The reasoning behind every commit is
+in `.agents/trace/trace-1.jsonl`.
 
 ## How to run it
 
 ```bash
 npm run dev      # development server on port 3000
-npm test         # 39 cases, each run gets a fresh database in a temp directory
+npm test         # 104 cases, each run gets a fresh database in a temp directory
 npm run lint
 npx tsc --noEmit
 npm run build

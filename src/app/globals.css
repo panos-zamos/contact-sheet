@@ -341,14 +341,18 @@
     white-space: nowrap;
   }
 
-  /* The selected option and its block, wrapped as one group. The wrapper is a
-     role="group", which is a legal child of a listbox, and it is what keeps
-     the form out of the option. It is a flex column so the block cannot pull
-     the card out of shape. */
-  .sel-group {
+  /* One card, wrapped as one list item. The wrapper is what keeps the form out
+     of the card, and it is what makes every child of the column list a
+     listitem. flex: none is on it because the wrapper is the flex child now,
+     and a shrinking wrapper squashes the tile inside it. */
+  .item {
     display: flex;
     flex: none;
     flex-direction: column;
+  }
+
+  /* The selected item holds the card and the block under it. */
+  .sel-group {
     /* The block must read as part of the frame above it and not of the frame
        below it. The column gap is 10px, so without this the block sits nearer
        to the next card than to the card it acts on, and the position stops

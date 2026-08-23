@@ -18,9 +18,16 @@ import type { NodeRow } from '@/lib/node';
   The four size tiers are CSS classes, not utilities, because the tier changes
   the typography of descendants. See the components layer of globals.css.
 
-  The card is the listbox option, not the tile inside it: an option must be a
-  child of its listbox, and the meta line belongs to the same choice as the
-  picture above it.
+  The card is the button, not the tile inside it. Pressing a card moves the
+  browser to that frame, which is what a button does, and the meta line belongs
+  to the same frame as the picture above it. The card is a `div` and not a
+  `button` element, because a button cannot hold this layout without a fight
+  with the browser's own button styling.
+
+  A frame on the path carries `aria-current="true"`. A frame off the path
+  carries no `aria-current` at all, because the value `false` is noise that
+  every reader must then throw away. `aria-selected` says which option of a
+  listbox is chosen, and the card is neither of those things.
 */
 
 /** The four column widths. The tile fills its column, so the class carries the
@@ -49,8 +56,8 @@ export interface FrameTileProps {
   selected: boolean;
   /** On the line from a root to the selection. The selection is on it too. */
   onPath: boolean;
-  /** One option per column carries tabIndex 0. Slice 9 makes the arrows move
-   *  it; this is the half that makes the control reachable at all. */
+  /** One card per column carries tabIndex 0. Slice 9 makes the arrows move it.
+   *  This is the half that makes the control reachable at all. */
   tabIndex: number;
   /** `pointer` says the selection came from a click and not from a key. The
    *  browser moves the focus into the prompt field for a click only — see
@@ -137,7 +144,7 @@ export function FrameTile({
   const point = (event: MouseEvent<HTMLDivElement>): void => { choose(event.detail > 0); };
 
   const key = (event: KeyboardEvent<HTMLDivElement>): void => {
-    // Slice 9 owns the arrows. Enter and space are here because an option that
+    // Slice 9 owns the arrows. Enter and space are here because a card that
     // answers a click and nothing else is a control no keyboard can work.
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
@@ -147,8 +154,8 @@ export function FrameTile({
   return (
     <div
       ref={cardRef}
-      role="option"
-      aria-selected={onPath}
+      role="button"
+      aria-current={onPath ? 'true' : undefined}
       aria-label={name}
       tabIndex={tabIndex}
       className="card"

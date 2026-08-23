@@ -25,14 +25,18 @@ import type { NodeRow } from '@/lib/node';
 
 /** The prompt and the composer, directly under the selected card.
 
-    The block is not a child of the `role="option"` element. A form inside a
-    widget role is the axe `nested-interactive` failure that gate 8 reads, and
-    a screen reader that has entered the list cannot reach it. The card and
-    the block share a `role="group"` instead, which is a legal child of a
-    listbox and takes arbitrary content. The block stays after the option, so
-    the DOM order, the drawn order and the focus order all agree.
+    The block is not a child of the card. A form inside a widget role is the
+    axe `nested-interactive` failure that gate 8 reads, and a screen reader
+    that has entered the card cannot reach it. The card and the block are two
+    children of the same `role="listitem"` instead, which is not a widget role
+    and takes arbitrary content. The block stays after the card, so the DOM
+    order, the drawn order and the focus order all agree.
 
-    See issue #5, the five placement notes. */
+    Placement note 2 of issue #5 asked for a `role="group"` inside a
+    `role="listbox"`. That was wrong. axe reads every role-bearing descendant
+    of a listbox, not the direct children only, so the group hid nothing and
+    the composer failed `aria-required-children` at critical impact. The column
+    is a plain `list` now. See issue #5, the five placement notes. */
 function SelectedBlock({
   node, prompt, onPrompt, onCreated, fieldRef, blockRef,
 }: {
@@ -122,6 +126,12 @@ export function Browser() {
   const promptField = useRef<HTMLInputElement | null>(null);
   /** Set by a pointer click and read once by the effect below. */
   const wantsField = useRef(false);
+  /** Set by a key press and read once by the same effect. The card can unmount
+   *  when the selection moves, because the column window slides and every
+   *  section is keyed by its distance from the selection. A card that unmounts
+   *  takes the focus to the body with it, so the effect puts the focus back on
+   *  the card the visitor just chose. */
+  const wantsCard = useRef(false);
 
   // Decision 3 of issue #5: a click on a frame moves the focus to the prompt
   // field. Pointer only. Keyboard selection must not move the focus, because
@@ -131,6 +141,11 @@ export function Browser() {
   // count of clicks and not the key handler.
   const select = useCallback((id: string, pointer: boolean) => {
     if (!pointer) {
+      // The focus stays on the card, and the effect puts it back if the card
+      // remounted. A press on the frame that is already selected changes no
+      // state, so no effect runs and the flag must stay down. A flag left up
+      // here takes the focus off the prompt field at the next selection.
+      if (id !== selectedId) wantsCard.current = true;
       setChosen(id);
       return;
     }
@@ -151,11 +166,15 @@ export function Browser() {
     // still fixes the case where the selection is far above the fold.
     selectedCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     selectedBlock.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // The scroll above already put the block where it belongs, so neither
+    // focus call may move the column again. The two flags are set apart in
+    // `select`, so only one of them can be up.
     if (wantsField.current) {
       wantsField.current = false;
-      // The scroll above already put the block where it belongs, so the focus
-      // must not move the column again.
       promptField.current?.focus({ preventScroll: true });
+    } else if (wantsCard.current) {
+      wantsCard.current = false;
+      selectedCard.current?.focus({ preventScroll: true });
     }
   }, [selectedId]);
 
@@ -254,7 +273,7 @@ export function Browser() {
                 isSelectedColumn ? 'where you are' : null,
               ].filter(Boolean).join(' · ');
 
-              // One option per column takes the tab stop. Slice 9 makes the
+              // One card per column takes the tab stop. Slice 9 makes the
               // arrows move it.
               const stop = col.items.find((id) => onPath.has(id)) ?? col.items[0];
 
@@ -275,49 +294,52 @@ export function Browser() {
                       </p>
                     </div>
                   ) : (
-                    <div className="col-list" role="listbox" aria-labelledby={headId}>
+                    <div className="col-list" role="list" aria-labelledby={headId}>
                       {col.items.map((id) => {
                         const node = byId.get(id);
                         if (!node) return null;
                         const number = numbers.get(id) ?? '000';
                         const isSelected = id === selectedId;
-                        const tile = (
-                          <FrameTile
-                            key={id}
-                            node={node}
-                            number={number}
-                            clock={clocks[id] ?? null}
-                            edits={editCount(t, id)}
-                            tier={tier}
-                            selected={isSelected}
-                            onPath={onPath.has(id)}
-                            tabIndex={id === stop ? 0 : -1}
-                            onSelect={select}
-                            cardRef={isSelected ? selectedCard : undefined}
-                          />
-                        );
-                        if (!isSelected) return tile;
-                        // The group holds the option and the block, which is
-                        // what keeps the form out of the option. The name
-                        // carries the frame number, because the drawn position
-                        // says which frame this acts on and a screen reader
-                        // gets no position cue.
+                        // Every card gets a listitem of its own, so the list
+                        // holds no child that is not a listitem. The selected
+                        // one holds the block as well, which is what keeps the
+                        // form out of the card. Only that one is named, and
+                        // the name says the item carries two things — on
+                        // screen the position says it, and a screen reader
+                        // gets no position.
                         return (
                           <div
                             key={id}
-                            role="group"
-                            aria-label={`Frame ${number} and the composer for it`}
-                            className="sel-group"
+                            role="listitem"
+                            aria-label={
+                              isSelected
+                                ? `Frame ${number} and the composer for it`
+                                : undefined
+                            }
+                            className={isSelected ? 'item sel-group' : 'item'}
                           >
-                            {tile}
-                            <SelectedBlock
+                            <FrameTile
                               node={node}
-                              prompt={prompt}
-                              onPrompt={setPrompt}
-                              onCreated={created}
-                              fieldRef={promptField}
-                              blockRef={selectedBlock}
+                              number={number}
+                              clock={clocks[id] ?? null}
+                              edits={editCount(t, id)}
+                              tier={tier}
+                              selected={isSelected}
+                              onPath={onPath.has(id)}
+                              tabIndex={id === stop ? 0 : -1}
+                              onSelect={select}
+                              cardRef={isSelected ? selectedCard : undefined}
                             />
+                            {isSelected && (
+                              <SelectedBlock
+                                node={node}
+                                prompt={prompt}
+                                onPrompt={setPrompt}
+                                onCreated={created}
+                                fieldRef={promptField}
+                                blockRef={selectedBlock}
+                              />
+                            )}
                           </div>
                         );
                       })}

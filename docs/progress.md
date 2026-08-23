@@ -48,6 +48,8 @@ behind it.
 | 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | Not started |
 | 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | Not started |
 
+Two issues sit outside the run and close no gate. [#12](https://github.com/panos-zamos/contact-sheet/issues/12) builds the details drawer, which no slice owned. [#13](https://github.com/panos-zamos/contact-sheet/issues/13) measures whether visitors deepen or branch, which is the rule slice 5 takes on trust.
+
 ---
 
 ## Log

@@ -72,7 +72,8 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | `Vary this` and `Start a new frame` actions | — | Planned, slice 5. The server already accepts a parent and a seed. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
 | The held states — moderation, error, not found | — | Planned, slice 6. Every tile already carries `data-status` |
 | The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
-| Download button | — | Planned |
+| The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 puts that button in the selected block instead |
+| Deepen or branch, measured | — | Planned, [#13](https://github.com/panos-zamos/contact-sheet/issues/13). It tests the rule that the selection follows the new child |
 | Demo mode with a prepared tree | — | Planned, slice 8 |
 | Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned, slice 9. The listbox structure and roving `tabIndex` are in place; the arrows and the focus pass are not |
 | Visual direction | `design/miller-columns.html` | **Decided** on 2026-08-22 — Miller columns, a five-column browser. The three earlier directions are stale. See `design/handoff.md` |

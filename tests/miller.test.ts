@@ -9,6 +9,7 @@ import {
   editLabelShort,
   mx,
   my,
+  neighbour,
   tree,
   type Parents,
 } from '@/lib/miller';
@@ -268,5 +269,75 @@ describe('the edit labels', () => {
   it('drops to a count and a mark at 68px', () => {
     expect(editLabelShort(0)).toBe('–');
     expect(editLabelShort(3)).toBe('3›');
+  });
+});
+
+describe('neighbour — the four arrow keys', () => {
+  const t = tree(DRAWN);
+
+  it('walks the column with up and down, which are the siblings', () => {
+    // 003, 004 and 005 are the three children of 001, so they are one column.
+    expect(neighbour(t, '003', 'down')).toBe('004');
+    expect(neighbour(t, '004', 'down')).toBe('005');
+    expect(neighbour(t, '005', 'up')).toBe('004');
+    expect(neighbour(t, '004', 'up')).toBe('003');
+  });
+
+  it('walks the roots as one column, because they share the anchor', () => {
+    expect(neighbour(t, '001', 'down')).toBe('002');
+    expect(neighbour(t, '002', 'up')).toBe('001');
+  });
+
+  it('stops at both ends of a column and never wraps', () => {
+    // A column of two frames where down and up do the same thing tells the
+    // visitor nothing about where they are.
+    expect(neighbour(t, '003', 'up')).toBeNull();
+    expect(neighbour(t, '005', 'down')).toBeNull();
+    expect(neighbour(t, '001', 'up')).toBeNull();
+    expect(neighbour(t, '002', 'down')).toBeNull();
+  });
+
+  it('crosses to the parent on left and to the first child on right', () => {
+    expect(neighbour(t, '024', 'left')).toBe('017');
+    expect(neighbour(t, '017', 'right')).toBe('024');
+    expect(neighbour(t, '001', 'right')).toBe('003');
+  });
+
+  it('never answers the synthetic root, because it draws no tile', () => {
+    // Left in generation 0. The anchor of a root is an anchor and not a frame.
+    expect(neighbour(t, '001', 'left')).toBeNull();
+    expect(neighbour(t, '002', 'left')).toBeNull();
+    expect(neighbour(t, '001', 'left')).not.toBe(SYNTHETIC_ROOT);
+  });
+
+  it('says nothing where a leaf has no edits yet', () => {
+    expect(neighbour(t, '030', 'right')).toBeNull();
+  });
+
+  it('answers null for a frame that is not on this tree', () => {
+    // The demo tree and the visitor's are never both on screen, so an id from
+    // the other one must move nothing.
+    for (const dir of ['up', 'down', 'left', 'right'] as const) {
+      expect(neighbour(t, 'n_not_here', dir)).toBeNull();
+      // The synthetic root is an anchor with children. `right` answered the
+      // first root before the guard named it.
+      expect(neighbour(t, SYNTHETIC_ROOT, dir)).toBeNull();
+    }
+  });
+
+  it('goes back where it came from across left and right on a first child', () => {
+    for (const id of ['003', '007', '014', '022']) {
+      const up = neighbour(t, id, 'left');
+      expect(up).not.toBeNull();
+      expect(neighbour(t, up as string, 'right')).toBe(id);
+    }
+  });
+
+  it('leaves a three-root session with one column and no way off it', () => {
+    const roots = tree(ROOTS_ONLY);
+    expect(neighbour(roots, 'a', 'down')).toBe('b');
+    expect(neighbour(roots, 'c', 'down')).toBeNull();
+    expect(neighbour(roots, 'a', 'left')).toBeNull();
+    expect(neighbour(roots, 'a', 'right')).toBeNull();
   });
 });

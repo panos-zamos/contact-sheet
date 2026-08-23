@@ -1,23 +1,23 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface is
-deployed. Slices 1 to 6 and slice 8 are done, and slice 7 is cut. Gates 1 to 7
-and gate 9 are met, five of them on this machine only. Gate 8 is the one that is
-open, and slice 9 owns it.**
+deployed. Slices 1 to 6, slice 8 and slice 9 are done, and slice 7 is cut. Gates
+1 to 7 and gate 9 are met, five of them on this machine only. Gate 8 is measured
+and passed on this machine and waits for the deploy.**
 
 **Not everything built is deployed.** Section 11 opens with "done means
 deployed", so a gate met on a laptop is not met. The interface went live on
 2026-08-23 at 16:36 UTC, from commit `4cef6b6`. Everything after that commit —
-the held states of slice 6 and demo mode — is on this machine only and waits for
-the next deploy.
+the held states of slice 6, demo mode and the keyboard pass — is on this machine
+only and waits for the next deploy.
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:
 
 - [README.md](README.md) holds the component inventory — every part, its file,
   and whether it is built, planned or undecided. It also holds the `mvp.md`
-  section 11 gate table. Eight of the nine gates are met, and the last one waits
-  on slice 9.
+  section 11 gate table. Eight of the nine gates are met, and gate 8 is
+  measured here and waits for the deploy.
 - [status-report.md](status-report.md) is a dated snapshot from Saturday
   afternoon, written for a reader who wants the weekend in one read. It is not
   updated as the work moves.
@@ -47,7 +47,7 @@ behind it.
 | — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 9 | **Done** 2026-08-23. The interface is live. Gates 1, 2, 3, 5 and 6 need a key on the deployed site and are not seen there yet |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | **Cut** 2026-08-23. It closes no gate, and the column browser answers the question it was for |
 | 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | **Done** 2026-08-23 and deployed. Gate 7 is closed on the deployed site. Seven real frames, copied out of `data/` and committed |
-| 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | Not started |
+| 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | **Done** 2026-08-23. Zero axe violations and a Lighthouse accessibility score of 100 on this machine. Gate 8 is met on the deployed site only, and the deploy comes after review |
 | 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | Not started |
 
 Two issues sit outside the run and close no gate. [#12](https://github.com/panos-zamos/contact-sheet/issues/12) builds the details drawer, which no slice owned. [#13](https://github.com/panos-zamos/contact-sheet/issues/13) measures whether visitors deepen or branch, which is the rule slice 5 takes on trust.
@@ -191,6 +191,148 @@ clean.
 A high-effort code review of the tree found four defects, all of them older than
 this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
+
+---
+
+### 2026-08-23 — slice 9, the keyboard and accessibility pass
+
+Issue [#9](https://github.com/panos-zamos/contact-sheet/issues/9). Every
+acceptance criterion is met on this machine. **Gate 8 is not closed**, because
+section 11 says done means deployed and the deploy comes after review.
+
+Measured here: **axe-core 4.13.0 reports zero violations**, on a real five-frame
+sheet and in demo mode, down from `color-contrast` on 12 nodes and
+`page-has-heading-one` on 1. **Lighthouse 13.4.1 scores accessibility 100**
+against a local production build, where the gate asks for 95.
+
+| File | What changed |
+|---|---|
+| `src/app/globals.css` | `--faint` in both palettes, the column gutter that stops the focus ring being clipped, and the ring on a selected tile |
+| `src/lib/miller.ts` | `neighbour`, the pure tree walk the four arrow keys read. It holds the three edges |
+| `src/lib/elapsed.ts` | `ANNOUNCE_MS`, `announceStep` and `spokenElapsed`, and a tick rate on `useElapsed` |
+| `src/components/frame-tile.tsx` | The four arrows, Space to the prompt field, and `onMove` |
+| `src/components/browser.tsx` | The move, the live region, the hidden `h1`, the focus after Generate, `--col-w` and the return from Escape |
+| `src/components/composer.tsx` | `readOnly` while a request is out, `aria-disabled` on the two buttons, and Escape |
+| `tests/miller.test.ts` | 9 cases over `neighbour` and its edges |
+| `tests/elapsed.test.ts` | 8 cases over the announcement cadence and the spoken reading |
+
+#### The decisions worth reading
+
+1. **`--faint` is `#89827a`, not the `#817a6f` the issue offered.** The issue
+   measured the token against `--ground` at 3.375:1. `--panel` is lighter than
+   `--ground`, so it is the harder test, and there are two more grounds:
+   `--raised` on the tile and `--on-accent` in the prompt row. `#817a6f`
+   measures 4.63, 4.54, **4.24** and **4.46** on the four, so it fails two of
+   them. `#89827a` is the old value with 31 added to every channel — the hue
+   does not move at all — and it measures 5.19, 5.08, 4.75 and 4.99. The ladder
+   holds at 16.70 > 6.92 > 5.19. The light palette had the same defect the
+   other way round and needed a **darker** value, not a lighter one.
+2. **The arrow keys are a pure function in `miller.ts`.** `neighbour(tree, id,
+   direction)` answers the frame an arrow moves to. Up and down are the
+   siblings, which are the items of the column. Left is the parent and right is
+   the first child. Three edges: no wrap at either end of a column, nothing for
+   left in generation 0, and nothing for right on a frame with no edits. The
+   component reports a direction and never sees the tree, so `tests/miller.test.ts`
+   holds the edges instead of a claim.
+3. **Every arrow moves the selection and never the focus.** The tab stop of a
+   column is derived from the selection, so moving the selection is what makes
+   the roving `tabIndex` follow, and the `[selectedId]` effect is what brings
+   the column into view and puts the focus back on a card that remounted. An
+   arrow that focused a card directly would leave the tab stop behind.
+4. **One live region, mounted once, off screen.** It never says the selection —
+   the card announces its own name when the focus lands on it, so the region
+   would double every arrow key. It says two things: the clock of the selected
+   frame while it runs, rounded down to ten seconds, and one sentence when any
+   frame stops. Over a two minute run the drawn number changes 1200 times and
+   the words change 12.
+5. **The prompt field is `readOnly` while a request is out.** A disabled field
+   cannot hold the focus, so Generate dropped the focus to the body for the
+   length of the request and the composer then remounted under the new child.
+   `created()` now raises the same flag a pointer click raises, so the focus
+   lands in the prompt field of the new frame. The two buttons take
+   `aria-disabled` for the same reason, which is the pattern demo mode already
+   uses.
+6. **One hidden `h1`.** Lighthouse does not run `page-has-heading-one` in the
+   accessibility category — the run confirmed it, so the heading buys no score.
+   It is built for the reading: the page carries no name on screen, so a
+   visitor who navigates by heading had nothing to arrive at, and the column
+   heads were level two under no level one.
+
+#### What the work found
+
+**The focus ring of slice 4 was cut in half, and nobody could see it.** A tile
+is `width: 100%` of its column, and `.col` clips both axes — `overflow-y: auto`
+forces `overflow-x` to `hidden`, and CSS gives no third option, because a
+`visible` or `clip` value on one axis computes to the scrolling value of the
+other. So the ring was painted outside the scrollport on the left and the right
+and reached the screen as two horizontal bars. It was measured with an 8px probe
+ring: the top and the bottom drew, and neither side did.
+
+The column carries an 8px gutter on each side now. `--col-w` holds the width
+that `miller.ts` decides, the border box is that width plus the two gutters, and
+a matching negative margin keeps the outer size. The content box, the drawn tile
+sizes and the 20px strip gaps are all unchanged, and the clip box gains the room
+a 3px ring at 4px offset needs. Measured after the change: 68, 136, 272 and 534
+px of tile, and 20px between the content boxes, exactly as before.
+
+**Focused and selected drew the same thing.** A selected tile carries a 2px
+`--accent` border, so an accent ring one gap outside it is the same colour
+twice. The ring on a selected tile is `--text` now, which also reads on a
+photograph — a surface the stylesheet did not choose.
+
+**One Lighthouse audit still fails, at weight 0.** `label-content-name-mismatch`
+says the visible meta line of a card — `003 Stored 2 edits ›` — is not inside
+its accessible name, `Frame 003, Stored, 2 edits, group of people…`. Three fixes
+were tried in the running page: the meta line copied into the name verbatim, the
+same without the chevron, and the chevron hidden from the accessibility tree.
+None of them clears the rule. The only thing that would is to drop the frame
+word and the prompt from the name, which is worse for the visitor the rule
+protects. The rule is `experimental` in axe, it does not run by default, and
+Lighthouse gives it weight 0, so the score is 100 with it failing. **Left as it
+is, on purpose.**
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+147 cases, up from 130. `/` still prerenders as static.
+
+1. **axe-core 4.13.0 in the running page.** Zero violations on the real
+   five-frame sheet at `localhost:3000`, and zero in demo mode against a
+   production build. Before the work: `color-contrast`, serious, `wcag2aa` and
+   `wcag143`, on 12 nodes, and `page-has-heading-one`, moderate,
+   `best-practice`, on 1.
+2. **Lighthouse 13.4.1**, `--only-categories=accessibility`, against
+   `next build` plus `next start` on port 3001 with a temporary `DATA_DIR`, so
+   the run met demo mode and `data/` was never opened. **Accessibility 100.**
+   26 audits pass, 49 do not apply, and the one that fails carries weight 0.
+3. **The arrow keys, on both sheets.** Left in generation 0, up on the first
+   card and down on the last all move nothing and all call `preventDefault`.
+   Right crosses to the first child and left to the parent. The tab stop count
+   follows the selection at every step.
+4. **The column comes into view and the browser does not jump.** Measured in a
+   900px scrollport with a 1440px strip: the first arrow across a column moved
+   the strip 204px, which is the least that brings the 544px column into view,
+   and four more arrows moved it no further.
+5. **The focus after Generate.** `POST /api/nodes` was stubbed in the page and
+   answered a fabricated 201, so nothing reached Black Forest Labs and nothing
+   was written to `data/`. While the request was out the focus stayed in the
+   field, which reported `readOnly` and `aria-busy`, and Generate reported
+   `aria-disabled` and not `disabled`. After the answer the focus was in the
+   prompt field of the new frame.
+6. **The live region.** A row that changed from `Pending` to `Stored` put
+   `Frame 006 stopped. Stored.` in the one `aria-live="polite"` region, which is
+   `sr-only` and mounted in the header.
+
+**Real key delivery through the browser tool stopped part way through the
+session.** Two real Tab presses were recorded first, and the second of them drew
+the ring that proved `:focus-visible` on a real keyboard focus. After that no
+key or click reached the page, in three tabs and after a reconnect. The rest of
+the walk was driven by `KeyboardEvent` dispatch on the focused element, which
+runs the same React handlers and the same state path, and the tab order was
+enumerated from the DOM — there is no positive `tabindex` anywhere, so the tab
+order is the DOM order of the tabbable elements. What that method does not prove
+is the browser's own default action on an arrow key, and every arrow calls
+`preventDefault` for exactly that reason.
 
 ---
 
@@ -968,10 +1110,9 @@ log entry below.
 
 ### The rest
 
-1. **Two slices and one deploy**, the keyboard pass and the write-up. One of the
-   nine section 11 gates still depends on a slice — the Lighthouse pass — and
-   six more are met on this machine and stay met-on-a-laptop until the next
-   deploy runs.
+1. **One slice and one deploy**, the write-up. No section 11 gate depends on a
+   slice any more. Seven of the nine are met on this machine and stay
+   met-on-a-laptop until the next deploy runs, gate 8 included.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
 3. **The shell holds no header and no chrome bar**, because the drawn 1440×900

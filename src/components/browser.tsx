@@ -1,15 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useCallback, useEffect, useMemo, useRef, useState,
+  type CSSProperties, type RefObject,
+} from 'react';
 import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
 import { KeyPanel } from '@/components/key-panel';
 import { DEMO_CREDITS, DEMO_NODES, DEMO_START } from '@/lib/demo-tree';
+import { ANNOUNCE_MS, announceStep, spokenElapsed, useElapsed } from '@/lib/elapsed';
 import { frameNumber, frameView, heldState } from '@/lib/frame-view';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
-import { columns, editCount, tree } from '@/lib/miller';
-import { useFrames } from '@/lib/use-frames';
-import type { NodeRow } from '@/lib/node';
+import { columns, editCount, neighbour, tree, type Direction } from '@/lib/miller';
+import { useFrames, type Clock } from '@/lib/use-frames';
+import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
 
 /*
   The column browser of design/miller-columns.html. It is the one control: no
@@ -51,7 +55,7 @@ const DEMO_REASON =
     the composer failed `aria-required-children` at critical impact. The column
     is a plain `list` now. See issue #5, the five placement notes. */
 function SelectedBlock({
-  node, prompt, onPrompt, onCreated, fieldRef, blockRef, reason,
+  node, prompt, onPrompt, onCreated, fieldRef, blockRef, reason, onEscape,
 }: {
   node: NodeRow;
   prompt: string;
@@ -61,6 +65,8 @@ function SelectedBlock({
   blockRef: RefObject<HTMLDivElement | null>;
   /** Set in demo mode. It holds the three money controls shut and says why. */
   reason: string | null;
+  /** Escape in the prompt field. It puts the focus back on the card above. */
+  onEscape: () => void;
 }) {
   const rewritten = node.effective_prompt && node.effective_prompt !== node.prompt;
 
@@ -104,9 +110,34 @@ function SelectedBlock({
         held={held}
         fieldRef={fieldRef}
         reason={reason}
+        onEscape={onEscape}
       />
     </div>
   );
+}
+
+/**
+ * The one live region of the browser, slice 9.
+ *
+ * Two things reach it, and neither of them repeats what the focus already says.
+ * A card announces its own name when the focus lands on it, so the region says
+ * nothing about a selection — it would double every arrow key.
+ *
+ * 1. **The clock of the selected frame, while that frame runs.** The drawn
+ *    reading moves ten times a second and is not in a live region at all. This
+ *    one is rounded down to `ANNOUNCE_MS`, so the words can change no more than
+ *    once every ten seconds, and the first ten seconds are silent.
+ * 2. **A frame that stops.** That is the news a visitor who cannot see the tile
+ *    has no other way to get, and it is the one announcement worth making.
+ *
+ * `aria-live="polite"` and never `assertive`. A frame that finished is not an
+ * emergency, and gate 5 asks for a neutral card.
+ */
+function RunningClock({ number, clock }: { number: string; clock: Clock | null }) {
+  const ticked = useElapsed(clock?.startedAt ?? null, true, ANNOUNCE_MS);
+  const step = announceStep(ticked > 0 ? ticked : (clock?.seedMs ?? 0));
+  if (step === 0) return null;
+  return <p>{`Frame ${number} is still working. ${spokenElapsed(step)}.`}</p>;
 }
 
 export function Browser() {
@@ -170,11 +201,30 @@ export function Browser() {
   // `chosen` when the key arrives therefore fails this test and is dropped.
   const selectedId = chosen !== null && byId.has(chosen) ? chosen : fallback;
 
+  /** Set by a pointer click, by Space on a card, and by a frame arriving from
+   *  Generate. Read once by the `[selectedId]` effect below. */
+  const wantsField = useRef(false);
+  /** Set by Enter or an arrow key, and read by the same effect. The card can
+   *  unmount when the selection moves, because the column window slides and
+   *  every section is keyed by its distance from the selection. A card that
+   *  unmounts takes the focus to the body with it, so the effect puts the focus
+   *  back on the card the visitor just chose. */
+  const wantsCard = useRef(false);
+
   const created = useCallback((row: NodeRow) => {
     put(row);
     // The frame the visitor just asked for becomes the selection, so it is on
     // screen while it counts.
     setChosen(row.id);
+    // And the focus goes with it, into the prompt field of the new frame.
+    //
+    // Slice 9 owns this. `disabled` on the field dropped the focus to the body
+    // the moment Generate was pressed, and the composer then remounted under
+    // the new child, so every turn cost a click to get back to the field —
+    // in exactly the flow the whole selection rule is built for. The field is
+    // `readOnly` while the request runs now, which keeps the focus, and this
+    // flag carries it across the remount. It is the same path a click takes.
+    wantsField.current = true;
   }, [put]);
 
   const view = useMemo(
@@ -193,23 +243,19 @@ export function Browser() {
   const selectedCard = useRef<HTMLDivElement | null>(null);
   const selectedBlock = useRef<HTMLDivElement | null>(null);
   const promptField = useRef<HTMLInputElement | null>(null);
-  /** Set by a pointer click and read once by the effect below. */
-  const wantsField = useRef(false);
-  /** Set by a key press and read once by the same effect. The card can unmount
-   *  when the selection moves, because the column window slides and every
-   *  section is keyed by its distance from the selection. A card that unmounts
-   *  takes the focus to the body with it, so the effect puts the focus back on
-   *  the card the visitor just chose. */
-  const wantsCard = useRef(false);
 
   // Decision 3 of issue #5: a click on a frame moves the focus to the prompt
-  // field. Pointer only. Keyboard selection must not move the focus, because
-  // slice 9 makes the arrows walk the column and a focused text field would
-  // swallow them. A `div` fires no click for Enter or space, and a click that
-  // a screen reader synthesises carries `detail` 0, so the pointer test is the
-  // count of clicks and not the key handler.
-  const select = useCallback((id: string, pointer: boolean) => {
-    if (!pointer) {
+  // field. Enter and the arrows must not, because a focused text field swallows
+  // every arrow key and the arrows are how this control is walked. A `div`
+  // fires no click for Enter or space, and a click that a screen reader
+  // synthesises carries `detail` 0, so the pointer test is the count of clicks
+  // and not the key handler.
+  //
+  // Slice 9 adds one caller: Space on a card asks for the field as well. The
+  // flag is therefore `toField` and not `pointer` — it says what the browser
+  // must do, and two different keys now ask for it.
+  const select = useCallback((id: string, toField: boolean) => {
+    if (!toField) {
       // The focus stays on the card, and the effect puts it back if the card
       // remounted. A press on the frame that is already selected changes no
       // state, so no effect runs and the flag must stay down. A flag left up
@@ -227,6 +273,37 @@ export function Browser() {
     wantsField.current = true;
     setChosen(id);
   }, [selectedId]);
+
+  /** Escape in the prompt field. The card is the way back out of the composer,
+   *  and it already holds the tab stop of its column, so this is the whole
+   *  return path. What is typed stays in the field — the string lives here. */
+  const backToCard = useCallback(() => {
+    selectedCard.current?.focus({ preventScroll: true });
+  }, []);
+
+  /**
+   * One arrow key, slice 9. Left and right cross the columns, up and down walk
+   * one of them. `neighbour` in src/lib/miller.ts holds the rule and the three
+   * edges, so the component decides nothing about the tree.
+   *
+   * The move goes through `select` and never through a `focus()` of its own.
+   * The tab stop of a column is derived from the selection — see `stop` below —
+   * so moving the selection is what makes the roving `tabIndex` follow, and the
+   * `[selectedId]` effect is what brings the new column into view and puts the
+   * focus back on a card that remounted. An arrow that focused a card directly
+   * would leave the tab stop behind on the old one.
+   *
+   * The arrow can be pressed on a card that is not the selection: every column
+   * keeps one tab stop, so Tab reaches an older generation. Moving there
+   * re-roots the window, which is what a click on the same card does.
+   */
+  const move = useCallback((id: string, dir: Direction) => {
+    const next = neighbour(t, id, dir);
+    // `byId` is the demo tree or the visitor's, never both, and the synthetic
+    // root is in neither. A target that names no row is not a frame.
+    if (next === null || !byId.has(next)) return;
+    select(next, false);
+  }, [byId, select, t]);
 
   useEffect(() => {
     // The card first, then the block. The block is about 150px under a 544px
@@ -247,9 +324,48 @@ export function Browser() {
     }
   }, [selectedId]);
 
+  /**
+   * The words a frame that stopped puts in the live region.
+   *
+   * A tile that becomes an image says so to anybody who can see it. Nothing
+   * said it to anybody who cannot, because the card is not focused while it
+   * runs and its accessible name is read on focus only. This is the one
+   * announcement the browser makes on its own.
+   *
+   * The first read announces nothing. Every frame is new to the page then, and
+   * a reload would otherwise read out the whole sheet.
+   */
+  const [stopped, setStopped] = useState('');
+  const wasRunning = useRef<Map<string, NodeStatus> | null>(null);
+
+  useEffect(() => {
+    const before = wasRunning.current;
+    wasRunning.current = new Map(rows.map((n) => [n.id, n.status]));
+    if (!before) return;
+    for (const n of rows) {
+      const was = before.get(n.id);
+      if (was === undefined || TERMINAL.has(was) || !TERMINAL.has(n.status)) continue;
+      // The label and not the status column, so a `Stored` row that lost its
+      // image says what it is. See `frameView`.
+      const view = frameView(n.status, !!n.image_id);
+      setStopped(`Frame ${numbers.get(n.id) ?? '000'} stopped. ${view.label}.`);
+    }
+  }, [numbers, rows]);
+
+  const selectedView = selected ? frameView(selected.status, !!selected.image_id) : null;
+
   return (
     <main className="flex h-dvh flex-col">
       <header className="flex-none border-b border-line px-8">
+        {/* The page carries no name on screen: the drawn frame of
+            design/miller-columns.html is five columns and nothing else, and
+            every visible word belongs to a frame. A screen reader visitor who
+            arrives by heading has nothing to arrive at, and the column heads
+            are level two under no level one. One hidden heading answers both.
+            It is the same string as the document title, which is what the
+            visitor already heard on load. */}
+        <h1 className="sr-only">Contact Sheet</h1>
+
         {/* The panel mounts only once the read has answered. It seeds its
             phase from `held` at mount and never asks again, so a guess here
             would stand for the life of the page. */}
@@ -275,6 +391,20 @@ export function Browser() {
             </p>
           </div>
         )}
+
+        {/* The clock and the news, off screen. It is mounted here and not in
+            the selected block, which remounts on every selection: a live region
+            that arrives with words already in it announces nothing at all in
+            some readers. This one is mounted once for the life of the page. */}
+        <div role="status" aria-live="polite" className="sr-only">
+          {selected && selectedView?.running && (
+            <RunningClock
+              number={numbers.get(selected.id) ?? '000'}
+              clock={clocks[selected.id] ?? null}
+            />
+          )}
+          {stopped && <p>{stopped}</p>}
+        </div>
 
         <div role="status" aria-live="polite">
           {outOfTouch > 0 && (
@@ -353,6 +483,12 @@ export function Browser() {
               const headId = `cs-col-${col.distance}`;
               const isSelectedColumn = col.distance === 0;
 
+              // `--col-w` and not `width`. The column carries an 8px gutter on
+              // each side so the focus ring is not cut off by its own scroll
+              // clip, and globals.css derives the border box from this value.
+              // See the `.col` rule.
+              const width = { '--col-w': `${col.width}px` } as CSSProperties;
+
               // A held older slot lists no generation and names no anchor. It
               // is a spacer and nothing else, so it carries no words for a
               // screen reader to read.
@@ -362,7 +498,7 @@ export function Browser() {
                     key={col.distance}
                     aria-hidden="true"
                     className="col"
-                    style={{ width: col.width }}
+                    style={width}
                   />
                 );
               }
@@ -374,15 +510,17 @@ export function Browser() {
                 isSelectedColumn ? 'where you are' : null,
               ].filter(Boolean).join(' · ');
 
-              // One card per column takes the tab stop. Slice 9 makes the
-              // arrows move it.
+              // One card per column takes the tab stop: the frame on the path,
+              // or the first of the column where the path does not reach it.
+              // Both follow the selection, so an arrow key moves the stop by
+              // moving the selection and nothing here has to touch `tabIndex`.
               const stop = col.items.find((id) => onPath.has(id)) ?? col.items[0];
 
               return (
                 <section
                   key={col.distance}
                   className={`col col-${col.width}`}
-                  style={{ width: col.width }}
+                  style={width}
                 >
                   <h2 className="col-head" id={headId}>{head}</h2>
 
@@ -429,6 +567,7 @@ export function Browser() {
                               onPath={onPath.has(id)}
                               tabIndex={id === stop ? 0 : -1}
                               onSelect={select}
+                              onMove={move}
                               cardRef={isSelected ? selectedCard : undefined}
                             />
                             {isSelected && (
@@ -440,6 +579,7 @@ export function Browser() {
                                 fieldRef={promptField}
                                 blockRef={selectedBlock}
                                 reason={demo ? DEMO_REASON : null}
+                                onEscape={backToCard}
                               />
                             )}
                           </div>

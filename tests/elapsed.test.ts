@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatElapsed, startedAtFromServer } from '@/lib/elapsed';
+import {
+  ANNOUNCE_MS,
+  announceStep,
+  formatElapsed,
+  spokenElapsed,
+  startedAtFromServer,
+} from '@/lib/elapsed';
 
 describe('startedAtFromServer', () => {
   it('anchors to the server reading, not to the browser clock', () => {
@@ -48,5 +54,62 @@ describe('formatElapsed', () => {
 
   it('never shows a negative reading when the clocks disagree', () => {
     expect(formatElapsed(-2000)).toBe('0.0s');
+  });
+});
+
+describe('announceStep — what the live region is allowed to say', () => {
+  it('holds its answer for a whole step, so ten ticks a second say one thing', () => {
+    expect(announceStep(0)).toBe(0);
+    expect(announceStep(9900)).toBe(0);
+    expect(announceStep(10_000)).toBe(10_000);
+    expect(announceStep(19_900)).toBe(10_000);
+    expect(announceStep(20_000)).toBe(20_000);
+  });
+
+  it('is silent for the first step, which is the start of every frame', () => {
+    for (let ms = 0; ms < ANNOUNCE_MS; ms += 100) expect(announceStep(ms)).toBe(0);
+  });
+
+  it('changes at most once a step over a two minute run', () => {
+    // The drawn clock moves 1200 times in two minutes. The region may move 12.
+    const said = new Set<number>();
+    for (let ms = 0; ms <= 120_000; ms += 100) said.add(announceStep(ms));
+    expect(said.size).toBe(13);
+  });
+
+  it('never answers a negative reading when the clocks disagree', () => {
+    expect(announceStep(-5000)).toBe(0);
+  });
+});
+
+describe('spokenElapsed — the reading said out loud', () => {
+  it('says seconds below a minute, and one of them in the singular', () => {
+    expect(spokenElapsed(0)).toBe('0 seconds');
+    expect(spokenElapsed(1000)).toBe('1 second');
+    expect(spokenElapsed(30_000)).toBe('30 seconds');
+    expect(spokenElapsed(59_000)).toBe('59 seconds');
+  });
+
+  it('says minutes and seconds above a minute', () => {
+    expect(spokenElapsed(60_000)).toBe('1 minute');
+    expect(spokenElapsed(70_000)).toBe('1 minute 10 seconds');
+    expect(spokenElapsed(120_000)).toBe('2 minutes');
+    expect(spokenElapsed(121_000)).toBe('2 minutes 1 second');
+  });
+
+  it('carries no punctuation a screen reader has to read as letters', () => {
+    // This is the whole reason it is not formatElapsed. "1:23" and "4.7s" are
+    // drawn forms and neither is a sentence.
+    for (const ms of [0, 4700, 60_000, 83_400]) {
+      expect(spokenElapsed(ms)).not.toContain(':');
+      // No "4.7s" and no bare "s" after a number.
+      expect(spokenElapsed(ms)).not.toMatch(/\d\s*s\b/);
+      expect(spokenElapsed(ms)).not.toMatch(/\d\.\d/);
+      expect(spokenElapsed(ms)).toMatch(/^[0-9a-z ]+$/);
+    }
+  });
+
+  it('never says a negative reading', () => {
+    expect(spokenElapsed(-4000)).toBe('0 seconds');
   });
 });

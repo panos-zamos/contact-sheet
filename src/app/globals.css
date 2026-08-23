@@ -23,7 +23,14 @@
   --line2: #3a3531;
   --text: #f0ece4;
   --dim: #a09890;
-  --faint: #6b645c;
+  /* Raised from #6b645c on 2026-08-23. The old value is 3.37:1 on --ground and
+     3.30:1 on --panel, and small text needs 4.5:1, so one token carried every
+     colour-contrast node that axe reported. This one keeps the channel steps of
+     the old value, so the hue does not move, and it clears all four dark
+     grounds: 5.19 on --ground, 5.08 on --panel, 4.75 on --raised and 4.99 on
+     --on-accent. The ladder --text > --dim > --faint survives at 16.70 > 6.92 >
+     5.19. See the slice 9 section of docs/progress.md. */
+  --faint: #89827a;
   --accent: #e8913a;
   --on-accent: #14100c;
   --check-stored: #7aa25e; /* the Stored check mark */
@@ -43,7 +50,12 @@
   --line2: #c6bcac;
   --text: #1c1916;
   --dim: #5f584f;
-  --faint: #8b8378;
+  /* The light palette is not drawn yet, and #8b8378 was the same defect the
+     other way round: 3.41:1 on the light --ground and 3.17:1 on the light
+     --panel. A light ground needs a DARKER foreground, so this value goes down
+     where the dark one went up. It reads 5.07, 4.73 and 5.57 on the three light
+     grounds, and it stays lighter than --dim, which keeps the ladder. */
+  --faint: #6f675c;
   --accent: #a4551a;
   --on-accent: #ffffff;
   --check-stored: #4c7a3d;
@@ -94,8 +106,8 @@
   the browser needs are selector shapes that a utility cannot carry: the four
   size tiers key typography off an ancestor class (.s68 .ph-label), the state
   styling keys off an attribute on the tile ([data-status]), and the focus ring
-  changes with the tier (.s544:focus-visible). Slice 6 adds the state shapes and
-  slice 9 the focus pass, and both are the same shape of rule.
+  changes with the tier (.card:focus-visible .s544). Slice 6 adds the state
+  shapes and slice 9 the focus pass, and both are the same shape of rule.
 
   The layer keeps them under the Tailwind utilities, so a utility on a tile
   still wins.
@@ -119,13 +131,36 @@
     align-items: flex-start;
   }
 
+  /*
+    The column scrolls its own generation, so it clips. `overflow-y: auto` with
+    `overflow-x` anything but `hidden` makes the column scroll sideways too, and
+    CSS gives no third option: a `visible` or `clip` value on one axis computes
+    to the scrolling value of the other.
+
+    That clip cut the focus ring in half. A tile is `width: 100%` of the column,
+    so the ring of slice 9 — 2px at 2px offset, 3px at 4px offset — was painted
+    outside the scrollport on the left and the right and reached the screen as
+    two horizontal bars. Measured on 2026-08-23 with an 8px probe ring: the top
+    and the bottom drew, and neither side did.
+
+    The gutter below is the fix. `--col-w` carries the width that src/lib/miller.ts
+    decides, and the border box is that width plus the two gutters, so:
+
+      content box  = --col-w      — the drawn tile size does not move
+      margin box   = --col-w      — the 20px strip gaps do not move
+      clip box     = --col-w + 16 — 8px of room on each side for the ring
+
+    A 3px ring at 4px offset needs 7px, so 8px holds it with one to spare.
+  */
   .col {
     display: flex;
     flex: none;
     flex-direction: column;
     gap: 10px;
     height: 100%;
-    padding: 14px 0 28px;
+    width: calc(var(--col-w) + 16px);
+    margin-inline: -8px;
+    padding: 14px 8px 28px;
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -228,8 +263,21 @@
     aspect-ratio: 1;
   }
 
-  /* Slice 9 owns the keyboard pass. The ring is here because it is sized per
-     tier, and the same 2px reads differently at 68px and at 544px. */
+  /*
+    The focus ring, drawn at both tiers in design/miller-columns.html: 2px at
+    2px offset, and 3px at 4px offset in the 544px column, because the same ring
+    reads differently at those sizes.
+
+    The ring goes on the tile and not on the card. The card is the tile plus the
+    meta line under it, so a ring around the card would put a long orange box
+    around three words of type and lose the square.
+
+    A ring on the selected tile is drawn in --text and not in --accent. The
+    selected tile already carries a 2px --accent border, so an accent ring one
+    gap outside it is the same colour twice and says nothing new. The light ring
+    also reads on any image, which matters because the tile behind it is a
+    photograph and not a surface this file chose.
+  */
   .card:focus-visible {
     outline: none;
   }
@@ -240,6 +288,9 @@
   .card:focus-visible .s544 {
     outline-width: 3px;
     outline-offset: 4px;
+  }
+  .card:focus-visible .is-selected {
+    outline-color: var(--text);
   }
 
   .ph {
@@ -464,9 +515,9 @@
     frames the visitor is reading.
 
     Every colour here is --text, --dim or --accent, and none of them is
-    --faint. --faint is 3.3:1 on both dark grounds and it is the whole of the
-    colour-contrast violation that slice 9 has to clear. New words must not
-    make that list longer.
+    --faint. --faint was 3.3:1 on both dark grounds and it carried the whole of
+    the colour-contrast violation. Slice 9 raised it to 5.19:1 and 5.08:1, so
+    the token is safe now — see the palette block at the head of this file.
   */
   .demo-note {
     display: flex;

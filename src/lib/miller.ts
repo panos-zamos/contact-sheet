@@ -180,6 +180,56 @@ export function columns(t: Tree, selectedId: string): ColumnWindow {
   return { path: chain.slice(1), columns: out };
 }
 
+/** The four arrow keys, as the browser reports them less the `Arrow` prefix. */
+export type Direction = 'up' | 'down' | 'left' | 'right';
+
+/**
+ * The frame an arrow key moves to, or null where the move has nowhere to go.
+ *
+ * The two axes are the two axes of the tree, which is what makes the column
+ * browser one control rather than five lists:
+ *
+ *   up, down     the frame before or after this one in its own generation —
+ *                its siblings, which are the items of its column
+ *   left         its parent
+ *   right        its first child
+ *
+ * Three edges, decided here and not in the component:
+ *
+ * 1. **No wrap.** Down on the last card of a column stays on it, and Up on the
+ *    first stays on it. A column of two frames where Down and Up do the same
+ *    thing tells the visitor nothing about where they are, and the browser
+ *    would move under them for a key that should have done nothing.
+ * 2. **Left in generation 0 does nothing.** The parent of a root is
+ *    `SYNTHETIC_ROOT`, which is an anchor and not a frame. It draws no tile and
+ *    it must never become the selection.
+ * 3. **Right with no children does nothing.** The newer column is then the held
+ *    slot, which lists no frame to move to.
+ *
+ * The function is pure and takes the tree, so the tile reports a direction and
+ * never sees the tree. `tests/miller.test.ts` holds the edges.
+ */
+export function neighbour(t: Tree, id: string, dir: Direction): string | null {
+  // The synthetic root is in `gen`, so the test below lets it through. It has
+  // children and no tile, and `right` would answer a real frame from an anchor
+  // that is not one. No card carries the id, but the function must be true on
+  // its own.
+  if (id === SYNTHETIC_ROOT || t.gen[id] === undefined) return null;
+
+  if (dir === 'left') {
+    const parent = t.parents[id];
+    return parent == null || parent === SYNTHETIC_ROOT ? null : parent;
+  }
+
+  if (dir === 'right') return t.kids[id]?.[0] ?? null;
+
+  const siblings = t.kids[t.parents[id] ?? SYNTHETIC_ROOT] ?? [];
+  const at = siblings.indexOf(id);
+  if (at < 0) return null;
+  const next = dir === 'up' ? at - 1 : at + 1;
+  return siblings[next] ?? null;
+}
+
 export interface Packed {
   cy: Record<string, number>;
   leaves: number;

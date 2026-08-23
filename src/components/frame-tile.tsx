@@ -3,7 +3,7 @@
 import { type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { formatElapsed, useElapsed } from '@/lib/elapsed';
 import { frameView, imageHref, type FrameKind } from '@/lib/frame-view';
-import { editLabel, editLabelShort } from '@/lib/miller';
+import { editLabel, editLabelShort, type Direction } from '@/lib/miller';
 import type { NodeRow } from '@/lib/node';
 
 /*
@@ -56,13 +56,20 @@ export interface FrameTileProps {
   selected: boolean;
   /** On the line from a root to the selection. The selection is on it too. */
   onPath: boolean;
-  /** One card per column carries tabIndex 0. Slice 9 makes the arrows move it.
-   *  This is the half that makes the control reachable at all. */
+  /** One card per column carries tabIndex 0, and the browser moves that stop by
+   *  moving the selection. This is the half that makes the control reachable at
+   *  all. */
   tabIndex: number;
-  /** `pointer` says the selection came from a click and not from a key. The
-   *  browser moves the focus into the prompt field for a click only — see
-   *  decision 3 of issue #5. */
-  onSelect: (id: string, pointer: boolean) => void;
+  /**
+   * Selects this frame. `toField` asks for the focus to go on to the prompt
+   * field, which is what a pointer click asks for — see decision 3 of issue #5
+   * — and what Space asks for as well. Enter and the arrows leave the focus on
+   * a card, because a focused text field swallows every arrow key.
+   */
+  onSelect: (id: string, toField: boolean) => void;
+  /** One arrow key on this card. The card reports the direction and never sees
+   *  the tree — `neighbour` in src/lib/miller.ts reads it. */
+  onMove: (id: string, dir: Direction) => void;
   /** Set on the selected card only, so the browser can bring it into view. */
   cardRef?: RefObject<HTMLDivElement | null>;
 }
@@ -116,8 +123,16 @@ function editsSpoken(count: number): string {
   return count === 1 ? '1 edit' : `${count} edits`;
 }
 
+/** The four arrow keys, and nothing else this handler answers. */
+const ARROWS: Record<string, Direction> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
+
 export function FrameTile({
-  node, number, clock, edits, tier, selected, onPath, tabIndex, onSelect, cardRef,
+  node, number, clock, edits, tier, selected, onPath, tabIndex, onSelect, onMove, cardRef,
 }: FrameTileProps) {
   const view = frameView(node.status, !!node.image_id);
 
@@ -136,7 +151,7 @@ export function FrameTile({
   // one where it is not on screen.
   const name = `Frame ${number}, ${view.label}, ${editsSpoken(edits)}, ${description}`;
 
-  const choose = (pointer: boolean): void => { onSelect(node.id, pointer); };
+  const choose = (toField: boolean): void => { onSelect(node.id, toField); };
 
   // A click from a mouse, a pen or a finger reports a click count of 1 or more.
   // A click that assistive technology synthesises reports 0, and that one is a
@@ -144,11 +159,25 @@ export function FrameTile({
   const point = (event: MouseEvent<HTMLDivElement>): void => { choose(event.detail > 0); };
 
   const key = (event: KeyboardEvent<HTMLDivElement>): void => {
-    // Slice 9 owns the arrows. Enter and space are here because a card that
-    // answers a click and nothing else is a control no keyboard can work.
+    // The prompt field of the selected frame is a sibling of this card and not
+    // a child of it, so a key pressed in that field never arrives here and the
+    // arrows still move the caret through what the visitor typed.
+    const dir = ARROWS[event.key];
+    if (dir) {
+      // The browser scrolls a column on an arrow key, and this control moves
+      // the selection instead. Both would fight over the same scrollport.
+      event.preventDefault();
+      onMove(node.id, dir);
+      return;
+    }
+
+    // Enter selects and stays. Space selects and goes on to the prompt field,
+    // which is the second half of the same move and saves a Tab through the
+    // rest of the column. Both are here because a card that answers a click
+    // and nothing else is a control no keyboard can work.
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    choose(false);
+    choose(event.key === ' ');
   };
 
   return (

@@ -68,10 +68,14 @@ export interface ComposerProps {
    * reachable.
    */
   reason?: string | null;
+  /** Escape in the prompt field. The browser puts the focus back on the card
+   *  this composer acts on. Absent on the empty sheet, where there is no card
+   *  to go back to. */
+  onEscape?: () => void;
 }
 
 export function Composer({
-  prompt, onPrompt, onCreated, selected, held = null, fieldRef, reason = null,
+  prompt, onPrompt, onCreated, selected, held = null, fieldRef, reason = null, onEscape,
 }: ComposerProps) {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<GenerateFailure | null>(null);
@@ -184,10 +188,10 @@ export function Composer({
   // from a change of selection, and this is not that — the visitor pressed a
   // button that says what it does.
   const recover = useCallback(() => {
-    if (locked || !selected) return;
+    if (locked || sending || !selected) return;
     onPrompt(selected.prompt);
     fieldRef?.current?.focus();
-  }, [fieldRef, locked, onPrompt, selected]);
+  }, [fieldRef, locked, onPrompt, selected, sending]);
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
@@ -211,13 +215,32 @@ export function Composer({
           }
           value={prompt}
           onChange={(event) => onPrompt(event.target.value)}
-          disabled={sending}
-          className="min-w-0 flex-1 rounded-[3px] border border-line2 bg-ground px-3.5 py-3 text-[13.5px] text-text placeholder:text-faint focus:border-accent focus:outline-none disabled:opacity-60"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !onEscape) return;
+            // Some browsers empty an input on Escape, and this key is a way
+            // out of the composer and never a way to lose what was typed.
+            event.preventDefault();
+            onEscape();
+          }}
+          // `readOnly` and not `disabled`, slice 9. A disabled field cannot
+          // hold the focus, so pressing Generate dropped the focus to the body
+          // for as long as the request ran, and the composer then remounted
+          // under the new child. Read-only refuses the typing and keeps the
+          // caret. `send` already refuses a second request while one is out.
+          readOnly={sending}
+          aria-busy={sending || undefined}
+          className="min-w-0 flex-1 rounded-[3px] border border-line2 bg-ground px-3.5 py-3 text-[13.5px] text-text placeholder:text-faint read-only:opacity-60 focus:border-accent focus:outline-none"
         />
+        {/* `sending` carries `aria-disabled` and never `disabled`, slice 9. A
+            disabled button drops the focus the moment it is pressed, and the
+            focus then lands on the body for the length of the request. The
+            callbacks refuse a second request instead — `send` returns at once
+            while one is out. An empty field is a real `disabled`: it is not an
+            invitation and nothing is running. */}
         <button
           type="submit"
-          disabled={!locked && (sending || typed === '')}
-          aria-disabled={locked || undefined}
+          disabled={!locked && !sending && typed === ''}
+          aria-disabled={locked || sending || undefined}
           aria-describedby={locked ? reasonId : undefined}
           className="flex-none rounded-[3px] border border-accent bg-accent px-4 py-3 text-xs font-medium text-on-accent disabled:opacity-60 aria-disabled:opacity-60"
         >
@@ -247,8 +270,8 @@ export function Composer({
             <button
               type="button"
               onClick={startRoot}
-              disabled={!locked && (sending || typed === '')}
-              aria-disabled={locked || undefined}
+              disabled={!locked && !sending && typed === ''}
+              aria-disabled={locked || sending || undefined}
               aria-describedby={locked ? reasonId : undefined}
               className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60 aria-disabled:opacity-60 aria-disabled:hover:border-line2 aria-disabled:hover:text-dim"
             >
@@ -261,8 +284,7 @@ export function Composer({
             <button
               type="button"
               onClick={held && !held.resend ? recover : vary}
-              disabled={!locked && sending}
-              aria-disabled={locked || undefined}
+              aria-disabled={locked || sending || undefined}
               aria-describedby={locked ? reasonId : undefined}
               className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60 aria-disabled:opacity-60 aria-disabled:hover:border-line2 aria-disabled:hover:text-dim"
             >

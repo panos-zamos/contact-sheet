@@ -35,11 +35,52 @@ export function formatElapsed(ms: number): string {
 }
 
 /**
+ * How often the live region may say a new number. Slice 9.
+ *
+ * The drawn clock moves ten times a second, and a live region that speaks every
+ * tick is unusable — a screen reader would say nothing else for as long as a
+ * frame runs. The region reads a reading that is rounded down to this step, so
+ * its words can change no more than once every ten seconds however fast the
+ * number under it moves.
+ */
+export const ANNOUNCE_MS = 10_000;
+
+/** The elapsed reading rounded down to the announcement step. Zero for the
+ *  first ten seconds, which is the silence a frame deserves at the start. */
+export function announceStep(ms: number): number {
+  return Math.floor(Math.max(0, ms) / ANNOUNCE_MS) * ANNOUNCE_MS;
+}
+
+/**
+ * The same reading in words.
+ *
+ * `formatElapsed` writes the drawn form — "4.7s", "1:23" — which a screen
+ * reader reads out as letters and punctuation. This one is made to be heard.
+ */
+export function spokenElapsed(ms: number): string {
+  const whole = Math.round(Math.max(0, ms) / 1000);
+  const seconds = (n: number): string => (n === 1 ? '1 second' : `${n} seconds`);
+  if (whole < 60) return seconds(whole);
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  const said = minutes === 1 ? '1 minute' : `${minutes} minutes`;
+  return rest === 0 ? said : `${said} ${seconds(rest)}`;
+}
+
+/**
  * Counts from `startedAt` while `running`, and holds still when it stops.
  * The state is the current time, not the difference, so a frame that changes
  * its anchor needs no reset and the reading stays right either way.
+ *
+ * `tickMs` is the wake-up rate. The tile counts at 100 ms because the number is
+ * on screen. The live region passes `ANNOUNCE_MS`, because a reading nobody can
+ * see has no reason to wake the browser ten times a second.
  */
-export function useElapsed(startedAt: number | null, running: boolean): number {
+export function useElapsed(
+  startedAt: number | null,
+  running: boolean,
+  tickMs: number = TICK_MS,
+): number {
   // Zero until a timer says otherwise, so the server and the browser agree on
   // the first paint. A clock reading taken during render would not match, and
   // React reports that as a hydration error.
@@ -53,9 +94,9 @@ export function useElapsed(startedAt: number | null, running: boolean): number {
       const once = setTimeout(read, 0);
       return () => { clearTimeout(once); };
     }
-    const timer = setInterval(read, TICK_MS);
+    const timer = setInterval(read, tickMs);
     return () => { clearInterval(timer); };
-  }, [startedAt, running]);
+  }, [startedAt, running, tickMs]);
 
   if (startedAt === null || now === 0) return 0;
   return Math.max(0, now - startedAt);

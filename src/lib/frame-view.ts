@@ -81,7 +81,8 @@ export interface HeldState {
 }
 
 /** The two moderation states recover the words. The other two repeat the run. */
-const EDIT_HINT = 'Your words come back to the field. Change them and send them again.';
+const EDIT_HINT =
+  'Your words come back to the field. Change them, and Generate makes a new frame beside this one.';
 const AGAIN_HINT = 'The same words go to the model again, as a new frame beside this one.';
 
 /**

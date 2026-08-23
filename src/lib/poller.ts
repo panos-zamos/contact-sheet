@@ -40,6 +40,10 @@ interface Handle {
    *  so a frame resumed after a restart gets a full attempt instead of being
    *  thrown away for having waited while nothing was running. */
   workerStartedAt: number;
+  /** When this worker first found no key, or null while a key is there. A
+   *  worker that nobody watches is reaped after it waits this long, so a
+   *  closed tab does not leave a timer running for the life of the process. */
+  keylessSince: number | null;
   status: NodeStatus;
   progress: number | null;
   detail: string | null;
@@ -184,6 +188,7 @@ export function ensureWorker(node: NodeRow): Handle | null {
     sessionId: node.session_id,
     startedAt: node.created_at,
     workerStartedAt: Date.now(),
+    keylessSince: null,
     status: node.status,
     progress: node.progress,
     detail: null,
@@ -212,10 +217,22 @@ export function ensureWorker(node: NodeRow): Handle | null {
       // waits more than ten minutes for a key becomes Error, and Error is
       // terminal, so resumeSession can never revive it. The wait would then
       // destroy the frame it is there to protect.
+      h.keylessSince ??= Date.now();
+      if (h.listeners.size === 0 && Date.now() - h.keylessSince > GIVE_UP_MS) {
+        // Nobody holds the page open and no key has arrived for ten minutes.
+        // Stop the worker, and do not touch the row: it stays unfinished, so
+        // resumeSession starts a new worker the moment a key is entered, and
+        // so does the next stream a visitor opens. A waiting worker that no
+        // browser watches is a timer that would otherwise run for the life of
+        // the process.
+        h.stop();
+        return;
+      }
       h.workerStartedAt = Date.now();
       timer = setTimeout(tick, 2000);
       return;
     }
+    h.keylessSince = null;
 
     if (Date.now() - h.workerStartedAt > GIVE_UP_MS) {
       finish(h, 'Error', 'Gave up after ten minutes without a terminal status.');

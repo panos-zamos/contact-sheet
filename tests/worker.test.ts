@@ -255,6 +255,39 @@ describe('a key that is not there yet', () => {
     expect(row(node.id).status).toBe('Stored');
   });
 
+  it('reaps a worker nobody watches, and leaves the frame revivable', async () => {
+    const sid = newSession(null);
+    const node = insertNode(sid);
+
+    // ensureWorker directly, not start(): start() adds a listener, and a
+    // listener is a browser holding the page open.
+    ensureWorker(node);
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+
+    // The timer is gone, and the frame is not.
+    expect(handleFor(node.id)).toBeUndefined();
+    expect(row(node.id).status).toBe('Pending');
+
+    // The visitor comes back and enters a key. The frame runs.
+    setKey(sid, 'bfl_test_key');
+    expect(resumeSession(sid)).toBe(1);
+    const h = { stop: () => {} };
+    started.push(h);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(row(node.id).status).toBe('Stored');
+  });
+
+  it('keeps waiting while a browser holds the page open', async () => {
+    const sid = newSession(null);
+    const node = insertNode(sid);
+
+    start(node);
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+
+    expect(handleFor(node.id)).toBeDefined();
+    expect(row(node.id).status).toBe('Pending');
+  });
+
   it('still waits after the ten minute give-up time, because Error is terminal', async () => {
     const sid = newSession(null);
     const node = insertNode(sid);

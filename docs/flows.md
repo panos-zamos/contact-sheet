@@ -212,6 +212,52 @@ because no retry can ever succeed.
 > stays editable for the life of the session. Inline bytes avoid both problems,
 > at the cost of a larger request body.
 
+### The three ways to make a frame
+
+There is one endpoint. The controls differ only in what they put in the body.
+
+```mermaid
+flowchart TD
+    A[The visitor acts] --> B{Which control}
+
+    B -->|Generate, nothing selected| R["POST /api/nodes<br/>prompt: typed<br/>parentId: null"]
+    B -->|Generate, a frame selected| C["POST /api/nodes<br/>prompt: typed<br/>parentId: the selection"]
+    B -->|Edit this| E["Point the composer at the selection<br/>No request is sent"]
+    B -->|Vary this| V["POST /api/nodes<br/>prompt: the selection's own<br/>parentId: the selection's PARENT<br/>seed: none"]
+
+    E --> C
+
+    R --> R2["A new root.<br/>Nothing above it"]
+    C --> C2["A child of the selection.<br/>The selection's image<br/>goes to the model"]
+    V --> V2["A sibling of the selection.<br/>The same prompt at a new seed"]
+```
+
+Four things this settles:
+
+1. **`Edit this` sends nothing.** It points the composer at the selected frame
+   and waits for a prompt. The request happens when the visitor presses
+   Generate.
+2. **`Vary this` takes the selection's parent, not the selection.** That one
+   difference is what makes a variation a sibling instead of a child. A vary of
+   a root makes another root.
+3. **`Vary this` sends no seed**, so the server picks one and returns it.
+   Section 5.1 of the specification found `result.seed` in the poll response for
+   this reason. Without it a variation cannot be told from a repeat.
+4. **A variation repeats the run, not the typing.** It sends the frame's own
+   prompt and its `upsample` flag together. Section 5 keeps upsampling off by
+   default, so the typed prompt and the prompt that ran are normally the same
+   string.
+
+Gate 3 of section 11 — a second edit makes a sibling and both survive — closes
+through either path. A second Generate against the same parent gives a sibling,
+and so does one press of `Vary this`.
+
+> **Where this comes from.** Section 9 of the specification names the two
+> actions and defines a variation as "same prompt, new seed". It does not say
+> which parent a variation takes. Sibling is the reading taken here, because a
+> variation that took the selection as its parent would send the selection's
+> image to the model, which is an edit and not a variation.
+
 ---
 
 ## 5. A page reload, and a container restart

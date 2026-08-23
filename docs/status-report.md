@@ -4,8 +4,8 @@ Read this for where the weekend stands and what happens next. The inventory of
 what exists lives in [README.md](README.md) and is not repeated here.
 
 **One line: the machine is finished and the product is not.** Every server path
-works on the deployed site. There is still no interface, and two design choices
-are open that the interface cannot start without.
+works on the deployed site. There is still no interface, but the two design
+choices that blocked it are now made.
 
 ---
 
@@ -53,20 +53,30 @@ work at all.
 
 ---
 
-## 3. What is blocking
+## 3. The two blocking choices are made
 
-Two choices, both yours, both from the design canvas in `design/`.
+Both were settled on Saturday evening. One answer covers both, because the
+chosen design draws the tree and the frame in the same control.
 
-1. **The visual direction.** Three are drawn: Darkroom, Archive, Instrument.
-   Nothing is chosen. Every component carries colour, type and spacing from it.
-2. **The tree shape.** Three are drawn. Section 9 of the specification asks for
-   a top-down tree; the canvas shows why an indented outline with branch rails
-   reads better once a session has more than about a dozen frames, and that is
-   the recommendation.
+**Miller columns.** Panos rejected all three drawn directions — Darkroom,
+Archive and Instrument — and redesigned the interface in a separate Claude
+Design project. Each generation of the tree is one column. The column widths
+fall away from the selected frame, so the selection is the largest thing on the
+screen at 544 px and its ancestors shrink to tabs. There is no separate stage
+and no global prompt bar. The composer sits under the selection, and a minimap
+of the whole tree sits in the last column.
 
-Neither is a large decision, and both stop the same work. **Answering them is
-the highest-value thing you can do today.** They are the only two items on this
-page that nobody but you can move.
+This also answers the tree shape. The recommended indented outline is dropped.
+The column browser never draws the whole tree at full size, so the problem that
+the outline solved does not arise.
+
+[`design/handoff.md`](../design/handoff.md) holds the column rule, the request
+for the HTML pass, and the notes the build needs. The artboards live in the
+Claude Design project, not in `design/`, which is now Friday's canvas and is
+stale.
+
+**What blocks the interface now is the interface.** Nothing on this page waits
+for a decision from Panos any more.
 
 ---
 
@@ -112,15 +122,28 @@ mine to touch.
 The order matters: each step makes the next one demonstrable, and every step
 after step 2 closes at least one gate.
 
-1. **Choose the direction and the tree shape.** Yours. Blocks everything below.
+1. ~~Choose the direction and the tree shape.~~ **Done.** Miller columns. See
+   section 3 and [`design/handoff.md`](../design/handoff.md).
 2. **The shell.** Replace the `create-next-app` scaffold: layout, the palette
-   defined once for light and dark, the page title. Nothing visible works yet,
-   but nothing below it can be judged until this is right.
+   defined once for light and dark, the page title. The token block is drawn
+   already — copy it from the `:root` rule in `miller-columns.html` into the
+   `@theme` block in `globals.css`. Nothing visible works yet, but nothing below
+   it can be judged until this is right.
 3. **Key entry and the credit balance.** The smallest complete loop. It proves
    the browser can talk to the server, and it is the first thing a visitor sees.
-4. **The sheet, the stage and the bar** — the three panels of section 9, built
-   against the live API rather than against fixtures. Wire `useElapsed` into the
-   frame cards here; it is written and tested and used nowhere.
+   No artboard draws it. Design it while building it.
+4. **The column browser** — the one control that replaces the sheet, the stage
+   and the bar. Build it against the live API rather than against fixtures.
+   Three parts, in this order:
+   - Port `miller-tree.js` to TypeScript. It holds the parent map, the
+     generation numbers, the five-column window, the subtree packing and the
+     minimap projection. Do not write this again.
+   - Render the five columns. The width rule is
+     `max(68, 544 / 2 ^ distance)`, and the drawn markup is in
+     `miller-columns.html`.
+   - Wire `useElapsed` into the pending tiles. It is written and tested and
+     used nowhere.
+
    → closes gates 1, 2, 3 and 6.
 5. **The moderation card.** The server already keeps the two moderation states
    apart. → closes gate 5.
@@ -137,6 +160,14 @@ Cut in this order, and say so in the README rather than leaving a gap:
 demo mode (7) first, then the crossfade, then the polish pass on the stage.
 Do not cut the accessibility pass — it is a stated gate and a reviewer at an
 image company will look at it.
+
+### Nice to have, if Sunday leaves room
+
+**A reference image upload in the composer.** The chosen design drew the slot,
+and the design handoff drops it again, because no server route accepts an
+upload. It needs a route that takes the bytes, a call to `storeImage`, and a
+change to the worker that sends the image to the model. It closes no gate.
+[`design/handoff.md`](../design/handoff.md) section 5 holds the detail.
 
 ---
 

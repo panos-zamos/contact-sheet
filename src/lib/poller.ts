@@ -263,6 +263,13 @@ export function resumeSession(sessionId: string): number {
        ('Stored','Request Moderated','Content Moderated','Error','Task not found')`,
   ).all(sessionId) as NodeRow[];
   let started = 0;
-  for (const r of rows) if (ensureWorker(r)) started += 1;
+  for (const r of rows) {
+    // A node that already has a worker never stopped, so it did not resume.
+    // ensureWorker gives back the running handle, which is truthy, and the
+    // count reaches the visitor as "N frames now poll again". Work that never
+    // paused must stay out of that number.
+    if (reg.handles.has(r.id)) continue;
+    if (ensureWorker(r)) started += 1;
+  }
   return started;
 }

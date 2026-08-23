@@ -312,6 +312,20 @@ describe('resumeSession', () => {
     expect(submitCount).toBe(1);
   });
 
+  it('counts only the frames it restarted, not the ones already running', async () => {
+    const sid = newSession();
+    const node = insertNode(sid);
+
+    expect(resumeSession(sid)).toBe(1);
+    // The visitor enters a key a second time while the worker still runs.
+    expect(resumeSession(sid)).toBe(0);
+
+    const h = { stop: () => {} };
+    started.push(h);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(row(node.id).status).toBe('Stored');
+  });
+
   it('leaves a finished frame alone', () => {
     const sid = newSession();
     const node = insertNode(sid);

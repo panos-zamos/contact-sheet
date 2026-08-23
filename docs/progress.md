@@ -1,25 +1,26 @@
 # Progress
 
-**Where the work stands: the server is complete and live, and the interface is
-deployed. Slices 1 to 6, slice 8 and slice 9 are done, and slice 7 is cut. Gates
-1 to 7 and gate 9 are met, five of them on this machine only. Gate 8 is measured
-and passed on this machine and waits for the deploy.**
+**Where the work stands: v1 is finished. Slices 1 to 6 and slices 8, 9 and 10
+are done, and slice 7 is cut. All nine gates of `mvp.md` section 11 are met, and
+the deployed site is the code.**
 
-**Not everything built is deployed.** Section 11 opens with "done means
-deployed", so a gate met on a laptop is not met. The interface went live on
-2026-08-23 at 16:36 UTC, from commit `4cef6b6`. Everything after that commit —
-the held states of slice 6, demo mode and the keyboard pass — is on this machine
-only and waits for the next deploy.
+**Section 11 opens with "done means deployed", so a gate met on a laptop is not
+met.** The interface first went live on 2026-08-23 at 16:36 UTC, from commit
+`4cef6b6`, and further deploys followed as the last slices landed. The image that
+answers today is built from `43d3648`, and the page states that commit in the top
+corner and in a `build` meta tag.
 
 This is the running record. It carries what was built, what the work found, and
-what is left. Two other documents sit beside it and do not repeat it:
+what is left. Three other documents sit beside it and do not repeat it:
 
+- [../README.md](../README.md) is the front door. It holds the product, the run
+  commands, the nine gates in one table, and the write-up of how the weekend went
+  — the numbers, the trace and the decisions that were overturned.
 - [README.md](README.md) holds the component inventory — every part, its file,
   and whether it is built, planned or undecided. It also holds the `mvp.md`
-  section 11 gate table. Eight of the nine gates are met, and gate 8 is
-  measured here and waits for the deploy.
-- [status-report.md](status-report.md) is a dated snapshot from Saturday
-  afternoon, written for a reader who wants the weekend in one read. It is not
+  section 11 gate table with the measurement behind every row.
+- [status-report.md](status-report.md) holds two dated snapshots, Saturday and
+  Sunday, written for a reader who wants the weekend in one read. Neither is
   updated as the work moves.
 
 ---
@@ -42,13 +43,13 @@ behind it.
 | 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | **Done** 2026-08-23 |
 | 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | **Done** 2026-08-23 |
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
-| 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Done** 2026-08-23. Gates 2 and 3 are met on this machine |
-| 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | **Done** 2026-08-23. Gate 5 is met against a fixture row, and no live moderated generation exists |
-| — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 9 | **Done** 2026-08-23. The interface is live. Gates 1, 2, 3, 5 and 6 need a key on the deployed site and are not seen there yet |
-| 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | **Cut** 2026-08-23. It closes no gate, and the column browser answers the question it was for |
+| 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Done** 2026-08-23. Gates 2 and 3 are met on the deployed site |
+| 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | **Done** 2026-08-23. Gate 5 is met on the deployed site against a real `Request Moderated`. `Content Moderated` stays proved against a fixture row |
+| — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 9 | **Done** 2026-08-23. The interface is live, and later deploys carried the last slices. Gates 1, 2, 3, 5 and 6 were then closed there by hand, with a key |
+| 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | **Cut** at 18:00 on 2026-08-23, by the owner, to buy demo mode. It closes no gate, and the column browser answers the question it was for. The need behind it now sits on [#21](https://github.com/panos-zamos/contact-sheet/issues/21) |
 | 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | **Done** 2026-08-23 and deployed. Gate 7 is closed on the deployed site. Seven real frames, copied out of `data/` and committed |
-| 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | **Done** 2026-08-23. Zero axe violations and a Lighthouse accessibility score of 100 on this machine. Gate 8 is met on the deployed site only, and the deploy comes after review |
-| 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | Not started |
+| 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | **Done** 2026-08-23. Zero axe violations, and a Lighthouse accessibility score of 100 on the deployed site against a target of 95. The owner walked the keyboard path there as well |
+| 10 | The README and the reviewer write-up | [#10](https://github.com/panos-zamos/contact-sheet/issues/10) | 9 | **Done** 2026-08-23. The root README carries the product, the nine gates and the write-up of the weekend |
 
 Two issues sit outside the run and close no gate. [#12](https://github.com/panos-zamos/contact-sheet/issues/12) builds the details drawer, which no slice owned. [#13](https://github.com/panos-zamos/contact-sheet/issues/13) measures whether visitors deepen or branch, which is the rule slice 5 takes on trust.
 
@@ -191,6 +192,54 @@ clean.
 A high-effort code review of the tree found four defects, all of them older than
 this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
+
+---
+
+### 2026-08-23 — slice 10, the README and the write-up
+
+Issue [#10](https://github.com/panos-zamos/contact-sheet/issues/10). The root
+`README.md` was rewritten from the scaffold text it still carried. It now holds
+the product, the live URL, a screenshot of demo mode, the run commands, the four
+decisions that shape the code, the nine gates in one table, and the write-up of
+the weekend that Panos asked for by name.
+
+| File | What changed |
+|---|---|
+| `README.md` | Rewritten. It said "the interface is not complete" and "39 cases", both a day out of date |
+| `docs/screenshot.jpg` | New. Demo mode at 1440 px, taken against a production build with an empty database |
+| `docs/README.md` | The stale deploy paragraph, the test count, the minimap row and two rows that read "on this machine" |
+| `docs/progress.md` | This entry, the header, five rows of the slice table and *What is left* |
+
+**The screenshot is in `docs/` and not in `public/`.** `public/` is copied whole
+into the runner stage and served at the site root, which is the trap that put an
+axe-core build one deploy away from the live site during slice 5. A README image
+has no reason to ship inside the container.
+
+**Every number in the write-up is measured at commit `4f12761`**, the last commit
+of the build, and the README says so. A figure measured at a named commit stays
+checkable. A figure measured "now" is wrong as soon as the next commit lands.
+
+#### What the work found
+
+**The turn count and the token count are not in the trace.** They are in the
+Claude Code transcripts for this project directory. Panos typed **45**
+instructions over the weekend, 9,569 characters in total, and the sessions
+carried **649.7 million** tokens. Of those, 627.6 million are cache reads — the
+same context read again on the next turn — and 3.55 million are output. The
+output is the figure that maps to written work.
+
+**The Sunday is the shape worth seeing.** It carried 36 of the 58 commits on 18
+typed instructions, because that is the morning the work moved to subagents. One
+issue each, one at a time.
+
+**One contradiction was found and fixed.** This file still said gate 8 waited for
+a deploy, while `docs/README.md` said Lighthouse scored 100 on the deployed site.
+The live `build` meta tag settles it — the deployed image is `43d3648`, and the
+only commit after it changes one documentation file.
+
+**`docs/status-report.md` stays as it is.** Issue #10 asks for that, the file
+already names itself as two dated snapshots, and it states that neither is
+rewritten after the fact. A labelled snapshot contradicts nothing.
 
 ---
 
@@ -1314,10 +1363,12 @@ log entry below.
 
 ### The rest
 
-1. **One slice and one deploy**, the write-up. No section 11 gate depends on a
-   slice any more. Seven of the nine are met on this machine and stay
-   met-on-a-laptop until the next deploy runs, gate 8 included.
+1. **No section 11 gate depends on any slice.** All nine are met on the deployed
+   site, and the ten slices are done or cut. What is left is the issue tracker,
+   which grew by 13 items in the last half hour of the weekend.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
-3. **The shell holds no header and no chrome bar**, because the drawn 1440×900
-   frame has neither. Slice 4 replaces the whole block.
+   [#26](https://github.com/panos-zamos/contact-sheet/issues/26).
+3. **The details drawer is unbuilt.** The seed, the cost, the model and the
+   download button are stored and not drawn. No slice owned it.
+   [#12](https://github.com/panos-zamos/contact-sheet/issues/12).

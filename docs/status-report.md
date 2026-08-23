@@ -7,8 +7,11 @@ stands.
 - [Sunday 2026-08-23, 14:30 CEST](#sunday-2026-08-23-1430-cest) — the interface
 - [Saturday 2026-08-22, 16:30 CEST](#saturday-2026-08-22-1630-cest) — the machine
 
-The running record of the work is [progress.md](progress.md). The inventory of
-what exists is [README.md](README.md). Neither is repeated here.
+**Both snapshots are history and neither is current.** Read them for what was
+known at the time, not for the state of the project. The current state is the
+root [`../README.md`](../README.md). The running record of the work is
+[progress.md](progress.md), and the inventory of what exists is
+[README.md](README.md). Neither is repeated here.
 
 ---
 

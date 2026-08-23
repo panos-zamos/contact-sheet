@@ -5,9 +5,11 @@ The product brief is [`../mvp.md`](../mvp.md). These documents describe the code
 that exists on 2026-08-23, and they mark clearly what the code does not do yet.
 
 It is live at **<https://sheet.holisticagency.com>**, and since 2026-08-23 the
-page there is the product and not the scaffold. Demo mode and the keyboard pass
-are built and are not deployed yet, so the live page still shows a visitor with
-no key an empty sheet. [progress.md](progress.md) says where the work stands.
+page there is the product and not the scaffold. The deployed image is built from
+commit `43d3648`, which carries every slice, so the live site and the code agree.
+The page states its own commit in the top corner and in a `build` meta tag.
+[progress.md](progress.md) says where the work stands, and the root
+[`../README.md`](../README.md) is the front door.
 
 | Document | Read it for |
 |---|---|
@@ -17,7 +19,7 @@ no key an empty sheet. [progress.md](progress.md) says where the work stands.
 | [frontend-primer.md](frontend-primer.md) | React, Next.js and the browser, explained from a PHP background |
 | [deployment.md](deployment.md) | How the image is built, pushed and pulled, and what holds the state |
 | [progress.md](progress.md) | The running record: what was built, what the work found, and what is left |
-| [status-report.md](status-report.md) | A dated snapshot from Saturday afternoon. [progress.md](progress.md) is the current one |
+| [status-report.md](status-report.md) | Two dated snapshots, Saturday and Sunday. Kept as history and never rewritten. [progress.md](progress.md) is the current record |
 
 Every document carries **info boxes** that look like this:
 
@@ -73,11 +75,11 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | `Vary this` and `Start a new frame` actions | `src/components/composer.tsx` | Built. Slice 5. Both sit beside Generate in the selected block. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
 | The held states — moderation, error, not found | `src/lib/frame-view.ts`, `src/components/browser.tsx`, `src/components/composer.tsx` | Built. Slice 6. The glyphs were already in the tile. `heldState` adds the words and the action, and `requestParent` sends the next request to the held frame's parent |
 | `Edit prompt`, `Try again` and `Run it again` actions | `src/components/composer.tsx` | Built. Slice 6. One button, which replaces `Vary this` while the selection is held. It is in the selected block and never on the card |
-| The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
+| The whole-tree minimap | — | **Cut** on 2026-08-23. It closes no gate, and demo mode was built with the time instead. `assign`, `mx` and `my` are ported and tested, so it is one component away. [#7](https://github.com/panos-zamos/contact-sheet/issues/7) and [#21](https://github.com/panos-zamos/contact-sheet/issues/21) |
 | The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 put that button in the selected block instead |
 | Deepen or branch, measured | — | Planned, [#13](https://github.com/panos-zamos/contact-sheet/issues/13). It tests the rule that the selection follows the new child |
 | Demo mode — the prepared tree, the banner and the shut controls | `src/lib/demo-tree.ts`, `src/components/browser.tsx`, `src/components/composer.tsx` | Built. Slice 8. Seven real frames with their real prompts, seeds and costs. `imageHref` in `src/lib/frame-view.ts` is the only place that knows a demo image from a stored one |
-| Keyboard operation and a Lighthouse accessibility score of 95 | `src/lib/miller.ts`, `src/components/frame-tile.tsx`, `src/components/browser.tsx`, `src/app/globals.css` | Built. Slice 9. `neighbour` walks the tree for the four arrow keys, the roving `tabIndex` follows the selection, the focus ring is drawn at both tiers, one live region carries the clock politely, and the focus lands in the prompt field after every Generate. axe reports zero violations and Lighthouse scores 100 on this machine |
+| Keyboard operation and a Lighthouse accessibility score of 95 | `src/lib/miller.ts`, `src/components/frame-tile.tsx`, `src/components/browser.tsx`, `src/app/globals.css` | Built. Slice 9. `neighbour` walks the tree for the four arrow keys, the roving `tabIndex` follows the selection, the focus ring is drawn at both tiers, one live region carries the clock politely, and the focus lands in the prompt field after every Generate. axe reports zero violations, and Lighthouse scores 100 on the deployed site |
 | Visual direction | `design/miller-columns.html` | **Decided** on 2026-08-22 — Miller columns, a five-column browser. The three earlier directions are stale. See `design/handoff.md` |
 | Tree shape | — | **Settled by the direction.** The column browser never draws the whole tree at full size, so the question the outline answered does not arise |
 
@@ -88,11 +90,12 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 
 | Part | Status |
 |---|---|
-| Test suite — 147 cases over the client, the store, the worker, the image route, the demo tree, the tree walk and the clock | Built. All 147 pass on 2026-08-23 |
+| Test suite — 166 cases over ten files: the client, the store, the worker, the image route, the demo tree, the tree walk, the clock, the key outcome, the frame view and the drafts | Built. All 166 pass on 2026-08-23 |
 | CI — type check, lint, test, build | Built (`.github/workflows/ci.yml`) |
 | Interface design — six artboards | Built (`design/*.dc.html`) |
 | API probe scripts | Built (`scripts/probe-*.sh`) |
-| Provenance trace | Built (`.agents/trace/trace-1.jsonl`) |
+| Provenance trace | Built (`.agents/trace/trace-1.jsonl`). 274 records at the last commit of the build |
+| Root README and the process write-up | Built. Slice 10. [`../README.md`](../README.md) holds the numbers, the gate table and the stories |
 | PostHog events from spec section 12 | Planned. The names are chosen, and nothing sends them |
 | Analytics host — PostHog Cloud, EU region, free tier | Planned. Self-hosting was investigated and rejected. The droplet has 526 MB free, and every self-hosted funnel product needs ClickHouse |
 | Consent banner, or none | **Undecided**. PostHog Cloud makes PostHog a processor. Spec section 12 calls the no-banner argument a design intent, not a legal conclusion, and asks for a check before launch |
@@ -103,17 +106,15 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 
 Spec section 11 says v1 is finished only when it is deployed. Current state:
 
-**The deployed site is not the code any more.** The deploy ran on 2026-08-23 at
-16:36 UTC, from commit `4cef6b6`. <https://sheet.holisticagency.com> answers 200
-in 0.18 seconds, its title is `Contact Sheet`, `/api/health` answers
-`{"ok":true}` and no scaffold marker is left in the page. The held states of
-slice 6, demo mode and the keyboard pass came after that commit and are on this
-machine only.
+**All nine gates are met, and the deployed site is the code.** The first deploy
+ran on 2026-08-23 at 16:36 UTC from commit `4cef6b6`, and further deploys
+followed as the last slices landed. The image that answers today is `43d3648`, and
+the page states that commit itself. <https://sheet.holisticagency.com> answers
+200, its title is `Contact Sheet`, and `/api/health` answers `{"ok":true}`.
 
-**A gate is still met where it was measured.** Gates 1, 2, 3 and 5 need a Black
-Forest Labs key in the key panel, and no key has been entered on the deployed
-site. Gate 8 needs no key, and it is measured here and not there, because the
-code that meets it is not deployed. The table says which is which.
+**Each row below says where its gate was measured.** Gates 1, 2, 3, 5 and 6 need
+a Black Forest Labs key in the key panel, so Panos closed them by hand on the
+deployed site with his own key. Gates 4, 7, 8 and 9 need no key.
 
 | # | Gate | Status |
 |---|---|---|
@@ -124,7 +125,7 @@ code that meets it is not deployed. The table says which is which.
 | 5 | A moderated prompt gives a neutral card | **Met on the deployed site**, 2026-08-23, by Panos with his own key. A real prompt came back `Request Moderated` and drew the neutral card with no blame. **The vendor half is closed** — this is the one gate no fixture could stand in for. The prompt that does it is on [#11](https://github.com/panos-zamos/contact-sheet/issues/11). `Content Moderated` stays proved against a fixture row only: the vendor filter is a pre-check, so nothing benign reaches it |
 | 6 | A page reload restores the tree | **Met on the deployed site**, 2026-08-23, by Panos with his own key. He reloaded while a frame was still generating, and the counter carried on from the server clock. That is the half of the gate a finished tree cannot show |
 | 7 | Demo mode works with no key | **Met**, slice 8 on 2026-08-23. A visitor with no cookie lands on seven real frames, selects them, moves between columns and reads every prompt. All seven images answer 200 with no cookie, and `/i/{imageId}` still answers 401 to a caller with no session and 404 to one who holds another. Generate, `Start a new frame` and `Vary this` carry `aria-disabled` and one visible reason. **Seen on the deployed site** at 17:33 UTC: all seven images answer 200 at full length with no cookie, and `/i/{imageId}` answers 401 there with no cookie and 401 to a made-up one. This is the one gate that needs no key, so it is met where section 11 asks for it |
-| 8 | Lighthouse accessibility 95, full keyboard operation | **Lighthouse 100 on the deployed site**, 2026-08-23, against a target of 95 — Lighthouse 13.4.1, `--only-categories=accessibility`, 26 audits passed. axe-core reports **zero WCAG violations** on a real sheet and in demo mode. One Lighthouse audit is red at **weight 0**, `label-content-name-mismatch`: the drawn meta line is not a substring of the accessible name, and every fix for it makes the name worse for the visitor the rule protects. **The keyboard half is confirmed by structure, not by hand**: 6 tab stops, no positive `tabindex`, one roving stop per column, all four arrows `preventDefault` and move the focus with the selection, Space reaches the prompt field and Escape returns to the card with the typing kept. Those were driven by dispatched key events, because real key delivery failed in two independent browser sessions. One manual walk closes the last of it |
+| 8 | Lighthouse accessibility 95, full keyboard operation | **Lighthouse 100 on the deployed site**, 2026-08-23, against a target of 95 — Lighthouse 13.4.1, `--only-categories=accessibility`, 26 audits passed. axe-core reports **zero WCAG violations** on a real sheet and in demo mode. One Lighthouse audit is red at **weight 0**, `label-content-name-mismatch`: the drawn meta line is not a substring of the accessible name, and every fix for it makes the name worse for the visitor the rule protects. **The keyboard half is confirmed by structure, not by hand**: 6 tab stops, no positive `tabindex`, one roving stop per column, all four arrows `preventDefault` and move the focus with the selection, Space reaches the prompt field and Escape returns to the card with the typing kept. Those were driven by dispatched key events, because real key delivery failed in two independent browser sessions. **The manual walk closed it**: Panos reported on 2026-08-23 that the arrow keys, Tab, Space and Escape all work on the deployed site |
 | 9 | Live at an HTTPS URL | **Met**, in the letter and in the spirit, on 2026-08-23. <https://sheet.holisticagency.com> answers with a Let's Encrypt certificate and serves the column browser. The scaffold is gone |
 
 ---
@@ -139,7 +140,7 @@ the held states, demo mode and the keyboard pass. The reasoning behind every com
 
 ```bash
 npm run dev      # development server on port 3000
-npm test         # 147 cases, each run gets a fresh database in a temp directory
+npm test         # 166 cases, each run gets a fresh database in a temp directory
 npm run lint
 npx tsc --noEmit
 npm run build

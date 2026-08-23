@@ -69,7 +69,7 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | The column browser — five columns, one per generation | `src/components/browser.tsx`, `src/lib/miller.ts` | Built. Slice 4. It replaces the sheet, the stage and the bar |
 | The tree, the window and the minimap projection | `src/lib/miller.ts` | Built. Ported from `design/miller-tree.js` |
 | The stream loop and the tree read | `src/lib/use-frames.ts` | Built. One `EventSource` per unfinished frame |
-| The composer | `src/components/composer.tsx` | Built. Slice 5 gave it the parent and the two sibling actions. It sits under the selected card, in the same `role="listitem"` as the card |
+| The composer | `src/components/composer.tsx`, `src/lib/drafts.ts` | Built. Every frame carries its own typed draft — [#16](https://github.com/panos-zamos/contact-sheet/issues/16). Slice 5 gave it the parent and the two sibling actions. It sits under the selected card, in the same `role="listitem"` as the card |
 | `Vary this` and `Start a new frame` actions | `src/components/composer.tsx` | Built. Slice 5. Both sit beside Generate in the selected block. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
 | The held states — moderation, error, not found | `src/lib/frame-view.ts`, `src/components/browser.tsx`, `src/components/composer.tsx` | Built. Slice 6. The glyphs were already in the tile. `heldState` adds the words and the action, and `requestParent` sends the next request to the held frame's parent |
 | `Edit prompt`, `Try again` and `Run it again` actions | `src/components/composer.tsx` | Built. Slice 6. One button, which replaces `Vary this` while the selection is held. It is in the selected block and never on the card |
@@ -96,6 +96,7 @@ deleted in slice 4. [progress.md](progress.md) records every slice.
 | PostHog events from spec section 12 | Planned. The names are chosen, and nothing sends them |
 | Analytics host — PostHog Cloud, EU region, free tier | Planned. Self-hosting was investigated and rejected. The droplet has 526 MB free, and every self-hosted funnel product needs ClickHouse |
 | Consent banner, or none | **Undecided**. PostHog Cloud makes PostHog a processor. Spec section 12 calls the no-banner argument a design intent, not a legal conclusion, and asks for a check before launch |
+| Build identity on the page — the commit and the build time, in the header and in a `meta` tag | Built. Baked in as a Docker build argument, because the droplet never builds |
 | Dockerfile, compose file, Caddy site block, deploy script | Built, and the interface is deployed since 2026-08-23. The two deploy-script defects are fixed and proved, and the image was run and health-checked here before it was shipped. See [deployment.md](deployment.md) |
 
 ### The section 11 gate

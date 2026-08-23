@@ -70,11 +70,19 @@ if [ -n "$(git -C "$REPO_ROOT" status --porcelain)" ]; then
   echo -e "${YELLOW}Working tree is dirty. Second tag: $COMMIT_TAG${NC}"
 fi
 
+# The same string goes into the image as the build identity, so the page says
+# what the tag says. The droplet never builds, so this is the only moment a
+# commit can reach the running site. See the ARG lines in the Dockerfile.
+BUILT_AT="$(date -u +%Y-%m-%dT%H:%MZ)"
+
 cd "$REPO_ROOT"
 
 if [ "$BUILD" -eq 1 ]; then
-  echo -e "${GREEN}Building $IMAGE:$IMAGE_TAG${NC}"
-  docker build -t "$IMAGE:$IMAGE_TAG" -t "$IMAGE:$COMMIT_TAG" .
+  echo -e "${GREEN}Building $IMAGE:$IMAGE_TAG ($COMMIT_TAG, $BUILT_AT)${NC}"
+  docker build \
+    --build-arg "BUILD_ID=$COMMIT_TAG" \
+    --build-arg "BUILT_AT=$BUILT_AT" \
+    -t "$IMAGE:$IMAGE_TAG" -t "$IMAGE:$COMMIT_TAG" .
 fi
 
 # With --no-build the commit tag belongs to a commit that was never built, so

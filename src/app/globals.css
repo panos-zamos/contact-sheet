@@ -511,6 +511,37 @@
   }
 
   /*
+    The build identity, top right.
+
+    It is fixed and not in the flow, because the page is one `h-dvh` column and
+    a block in the flow would take height from the strip. The corner it lands in
+    is the right end of the header band, which the key panel never reaches: the
+    held row is short, the accepted row is short, and the prompt form puts its
+    Continue button a line lower.
+
+    `pointer-events: none` means the badge can never take a click from a tile
+    under it. The ground colour is carried so the chip stays legible if a column
+    ever scrolls behind it, and the z-index clears the sticky column heads,
+    which sit at 1.
+  */
+  .build-badge {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 6px 10px;
+    background: var(--ground);
+    border-bottom-left-radius: 3px;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  /*
     The demo banner, slice 8. It sits under the key panel and says whose
     frames the visitor is reading.
 

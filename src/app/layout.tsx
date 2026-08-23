@@ -18,10 +18,31 @@ const plexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+/*
+  The build identity.
+
+  The droplet never builds. `scripts/deploy.sh` makes the image on a laptop and
+  ships it with `docker save | ssh 'docker load'`, so nothing at run time can
+  read git. Both values arrive as Docker build arguments, the Dockerfile turns
+  them into NEXT_PUBLIC_ variables, and `next build` inlines them here. The
+  commit string is the same COMMIT_TAG that names the second image tag, so the
+  badge and the tag can never disagree.
+
+  `npm run dev` sets no build argument and shows `dev`. A `-dirty` suffix on the
+  commit means the working tree was not clean when the image was made. It is
+  true, so it is drawn.
+*/
+const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || "dev";
+const BUILT_AT = process.env.NEXT_PUBLIC_BUILT_AT || "";
+const BUILD = BUILT_AT ? `${BUILD_ID} · ${BUILT_AT}` : BUILD_ID;
+
 export const metadata: Metadata = {
   title: "Contact Sheet",
   description:
     "A workspace for image generation where no version is ever lost. Every prompt, every edit and every rejection stays on the sheet.",
+  // The same string in the head. `curl -s https://sheet.holisticagency.com |
+  // grep 'name="build"'` then answers "what is deployed" with no browser.
+  other: { build: BUILD },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -35,6 +56,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full bg-ground font-sans text-text">
         {children}
+        {/* The badge is the last thing in the body, so a screen reader reaches
+            it after the sheet and never before it. It is drawn in the top right
+            corner of the header band, which is empty in every state of the key
+            panel: that band is the only place outside the five columns of
+            design/miller-columns.html, and the columns keep every pixel they
+            had. See the .build-badge rule in globals.css.
+
+            A `footer` and not a `p`. A `p` here is the only content of the page
+            outside a landmark, and axe reported one `region` violation for it
+            where the page had none. A footer whose parent is the body is the
+            contentinfo landmark, which is what this text is. */}
+        <footer className="build-badge">{BUILD}</footer>
       </body>
     </html>
   );

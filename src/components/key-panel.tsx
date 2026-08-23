@@ -50,9 +50,31 @@ function Label({ children, tone }: { children: string; tone: string }) {
 
 export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
   const [phase, setPhase] = useState<Phase>(held ? 'held' : 'prompt');
+  /*
+    Whether the server holds a key at all. It is seeded from the same prop and
+    at the same moment as the phase, for the same reason, and it turns true when
+    a key is accepted. It never turns false: nothing in this interface removes a
+    key from the server. It decides one thing — whether Cancel has a state to
+    return to.
+  */
+  const [onServer, setOnServer] = useState(held);
   const [balance, setBalance] = useState<Balance | null>(null);
   const [failure, setFailure] = useState<FailedOutcome | null>(null);
   const field = useRef<HTMLInputElement>(null);
+  const replaceButton = useRef<HTMLButtonElement>(null);
+  /*
+    Where the focus goes after the next render.
+
+    The panel swaps a row for a form and a form for a row, and the control that
+    had the focus goes with it. Measured before this was here: pressing `Use a
+    different key` left the focus on the body, and so did a key that was
+    accepted. A keyboard visitor then had to walk from the top of the page
+    again.
+
+    It is a ref and not state, so the first paint keeps whatever focus it had. A
+    visitor who never touched the panel never loses their place to it.
+  */
+  const pendingFocus = useRef<'field' | 'row' | null>(null);
 
   // `held` is read once, at mount. The browser mounts this only after
   // `GET /api/nodes` has answered, so the first paint is already the right
@@ -63,6 +85,16 @@ export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
   useEffect(() => {
     if (failure?.kind === 'rejected') field.current?.focus();
   }, [failure]);
+
+  // The one place the focus moves. It runs on a phase change and only when the
+  // phase that asked for the move set the ref.
+  useEffect(() => {
+    const want = pendingFocus.current;
+    if (!want) return;
+    pendingFocus.current = null;
+    const target = want === 'field' ? field.current : replaceButton.current;
+    target?.focus();
+  }, [phase]);
 
   const submit = useCallback(async (event: FormEvent<HTMLFormElement>) => {
     // Without this the browser submits the form itself and puts the key in the
@@ -96,6 +128,8 @@ export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
 
     if (outcome.kind === 'accepted') {
       setBalance({ credits: outcome.credits, resumed: outcome.resumed });
+      setOnServer(true);
+      pendingFocus.current = 'row';
       setPhase('accepted');
       onAccepted();
       return;
@@ -104,20 +138,85 @@ export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
     setPhase('prompt');
   }, [onAccepted]);
 
+  // The balance is not cleared here. The server still holds the key that earned
+  // it, and Cancel below returns to a row that must still be true.
   const replace = useCallback(() => {
-    setBalance(null);
     setFailure(null);
+    pendingFocus.current = 'field';
     setPhase('prompt');
+  }, []);
+
+  /*
+    The way back out of the form.
+
+    Escape is the same idiom as the composer, which uses it to leave a block and
+    put the focus back on the thing above. The handler sits on the form and not
+    on the field, because the focus can also be on Continue or on Cancel.
+
+    Both doors are shut while a request is out. The answer would land on a state
+    the visitor had already left, and `submit` has no way to know it was
+    cancelled.
+  */
+  const canCancel = onServer && phase === 'prompt';
+
+  const cancel = useCallback(() => {
+    setFailure(null);
+    pendingFocus.current = 'row';
+    setPhase('held');
   }, []);
 
   return (
     <div className="py-4">
-      {/* The held state is one line. The browser under it needs the height,
-          and a visitor whose key already works has nothing to read. */}
-      {phase === 'held' && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Label tone="text-check-stored">Key held</Label>
+      {/*
+        One row for both states with a key.
+
+        Slice 4 drew the accepted state as a tall block: a heading, the credits
+        at 24px, a paragraph and a button. It was 195px against the 48px of the
+        held row, so accepting a key took 147px from the column strip and a
+        reload gave them back. The panel disagreed with itself.
+
+        The phase is right, and the drawing was wrong. `accepted` and `held` are
+        the same fact — the server holds a key — so they draw the same row and
+        differ in one word. The credits join the row when they are known.
+
+        The privacy paragraph is gone with the block. The prompt phase makes the
+        same statement above the field, which the visitor has just read, so the
+        repeat cost 90px of the sheet and said nothing new.
+      */}
+      {(phase === 'held' || phase === 'accepted') && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {/* The live region carries the words only. A region that held the
+              button as well would read the button out again on every change. */}
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1"
+          >
+            <Label tone="text-check-stored">
+              {phase === 'accepted' ? 'Key accepted' : 'Key held'}
+            </Label>
+            {balance && (
+              <p className="font-mono text-xs text-dim">
+                {formatCredits(balance.credits)} credits
+                <span className="text-faint">
+                  {' '}
+                  — about {formatSpend(balance.credits)}
+                </span>
+              </p>
+            )}
+            {/* The resumed count reports one event and is not a standing fact,
+                so it leaves with the phase that reported it. The credits stay,
+                because the server still holds the key that earned them. */}
+            {phase === 'accepted' && balance && balance.resumed > 0 && (
+              <p className="text-xs text-faint">
+                {balance.resumed === 1
+                  ? '1 frame was waiting for a key and now polls again.'
+                  : `${balance.resumed} frames were waiting for a key and now poll again.`}
+              </p>
+            )}
+          </div>
           <button
+            ref={replaceButton}
             type="button"
             onClick={replace}
             className="text-xs text-dim underline underline-offset-2 transition-colors hover:text-accent"
@@ -127,39 +226,19 @@ export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
         </div>
       )}
 
-      {phase === 'accepted' && balance && (
-        <div className="flex flex-col gap-3">
-          <Label tone="text-check-stored">Key accepted</Label>
-          <p className="font-mono text-2xl text-text">
-            {formatCredits(balance.credits)}{' '}
-            <span className="text-sm text-dim">credits</span>
-          </p>
-          <p className="text-xs leading-relaxed text-faint">
-            About {formatSpend(balance.credits)} of generation, at one US cent a
-            credit. The key is in the memory of the server for this session
-            only. It is not in the database and not in a log.
-          </p>
-          {balance.resumed > 0 && (
-            <p className="text-xs text-dim">
-              {balance.resumed === 1
-                ? '1 frame was waiting for a key and now polls again.'
-                : `${balance.resumed} frames were waiting for a key and now poll again.`}
-            </p>
-          )}
-          <div>
-            <button
-              type="button"
-              onClick={replace}
-              className="rounded-[3px] border border-line2 bg-transparent px-3.5 py-2 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
-            >
-              Use a different key
-            </button>
-          </div>
-        </div>
-      )}
-
       {(phase === 'prompt' || phase === 'sending') && (
-        <form onSubmit={submit} className="flex flex-col gap-3">
+        <form
+          onSubmit={submit}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !canCancel) return;
+            // Some browsers empty an input on Escape, and this key is a way out
+            // of the form and never a way to lose what was pasted. The guard
+            // above leaves Escape alone when there is nothing to return to.
+            event.preventDefault();
+            cancel();
+          }}
+          className="flex flex-col gap-3"
+        >
           <label
             htmlFor="bfl-key"
             className="font-mono text-[9px] tracking-[0.1em] text-faint uppercase"
@@ -186,6 +265,22 @@ export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
             >
               {phase === 'sending' ? 'Checking…' : 'Continue'}
             </button>
+            {/* `type="button"` is load-bearing. This control is inside the
+                form, and the default type is submit, which would post the key
+                the visitor is trying to keep. It is drawn only when a key is
+                already on the server, because there is nothing to return to
+                otherwise, and it is disabled while a request is out, to match
+                Continue beside it. */}
+            {onServer && (
+              <button
+                type="button"
+                onClick={cancel}
+                disabled={phase === 'sending'}
+                className="flex-none rounded-[3px] border border-line2 bg-transparent px-4 py-3 text-xs font-medium text-dim transition-colors hover:border-accent hover:text-accent disabled:opacity-60"
+              >
+                Cancel
+              </button>
+            )}
           </div>
 
           <p className="max-w-md text-xs leading-relaxed text-faint">

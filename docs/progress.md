@@ -194,6 +194,111 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 
 ---
 
+### 2026-08-23 — three fixes from the owner list
+
+Not a slice. Three faults the owner found by using the deployed site.
+
+| File | What changed |
+|---|---|
+| `src/app/layout.tsx` | The build identity, as a `contentinfo` footer and as a `build` meta tag |
+| `src/app/globals.css` | The `.build-badge` rule — fixed, top right, over the header band |
+| `Dockerfile` | `BUILD_ID` and `BUILT_AT` build arguments in both the builder and the runner stage |
+| `scripts/deploy.sh` | The build arguments, from the `COMMIT_TAG` the script already computes |
+| `src/components/key-panel.tsx` | One row for `accepted` and `held`, a Cancel control, Escape, and the focus moves |
+
+#### 1. The page says what it is
+
+Nobody could read the deployed commit from the site. The droplet never builds,
+so nothing at run time can read git: `scripts/deploy.sh` makes the image on a
+laptop and ships it with `docker save | ssh 'docker load'`. The commit therefore
+enters as a Docker build argument, the Dockerfile turns it into a
+`NEXT_PUBLIC_` variable, and `next build` inlines it. The string is the same
+`COMMIT_TAG` that names the second image tag, so the badge and the tag cannot
+disagree.
+
+It shows in two places. The top right corner of the header band carries it for a
+person, and `<meta name="build">` carries it for `curl`. `npm run dev` sets no
+build argument and shows `dev`. A `-dirty` suffix is drawn as it comes, because
+it is true — `.claude/skills/prototype/` is untracked, so the tree is never
+clean.
+
+Proved in a built image, not only in the dev server. `docker build` with
+`BUILD_ID=fcdbf64-dirty` and `BUILT_AT=2026-08-23T19:39Z`, run on port 3099 with
+no volume: the served HTML carries both the meta tag and the visible badge, and
+`printenv` in the container answers with the same two values. The container, the
+image and the port are gone again.
+
+#### 2. The key panel drew two heights for one fact
+
+The accepted state was 195px and the held state was 48px, so a key that was
+accepted took 147px from the column strip and a reload gave them back. The panel
+disagreed with itself.
+
+The phase logic is right and was left alone. `held` is seeded once at mount on
+purpose, and the comment at the head of the file says why. `accepted` and `held`
+are the same fact — the server holds a key — so they now draw the same row and
+differ in one word. The credits join the row when they are known. Both states
+measure **48px**.
+
+The privacy paragraph left with the tall block. The prompt phase makes the same
+statement above the field, which the visitor has just read, so the repeat cost
+90px and said nothing new. **This is a content change and not only a layout
+change.**
+
+#### 3. `Use a different key` had no way back
+
+Two doors, and both were needed. Cancel sits beside Continue, so a visitor who
+has never met the idiom can see it. Escape does the same thing, which is what
+the composer already does to leave a block. The Escape handler is on the form
+and not on the field, because the focus can also be on Continue or on Cancel.
+
+Both doors are shut while a request is out, and Cancel is drawn only when the
+server already holds a key. Cancel carries `type="button"`: it is inside the
+form, and the default type would post the key the visitor is trying to keep.
+
+The focus is the load-bearing half. Measured before the fix: pressing `Use a
+different key` left the focus on the body, and so did a key that was accepted.
+One effect now moves it — to the field when the form opens, and to `Use a
+different key` when the form closes. Every path was walked: Cancel by click,
+Escape from the field, and Escape from the Cancel button. All three land on
+`Use a different key` and none lands on the body.
+
+#### Checked
+
+1. `npm run lint`, `npx tsc --noEmit`, `npm test` (166 cases over 10 files) and
+   `npm run build` all pass. `/` still prerenders as static.
+2. **axe-core 4.13.0 reports zero violations** in four states: held, prompt with
+   Cancel, accepted, and held after a cancel.
+3. The first draft of the badge was a `<p>` in the body and it was the only
+   content of the page outside a landmark. axe reported one `region` violation
+   for it. A `<footer>` is the `contentinfo` landmark, and the count returned to
+   zero.
+4. Nothing was sent to Black Forest Labs. `POST /api/session/key` was stubbed in
+   the page for every run of the accepted path, and the stub counted one call it
+   answered itself.
+5. The badge stays inside the header band at every width. Checked with the strip
+   scrolling: no column head and no tile is under it, and `pointer-events: none`
+   means it can never take a click.
+6. `public/axe-tmp.js` is removed, and `/app/public` in the built image holds
+   `.gitkeep` and `demo/` only.
+
+#### Found beside the fixes
+
+1. **`GET /api/health` answers `{"ok":true}` and does not say what is
+   running.** `scripts/deploy.sh` waits for that route, so a deploy can report
+   success while the droplet serves the previous image. The build identity is
+   now in the page and could be in the health answer, which would let the script
+   check what it really shipped. The route is outside these three fixes and was
+   not touched.
+2. **The key field uses `disabled` while a request is out.** A disabled field
+   cannot hold the focus, so the focus falls to the body for the length of the
+   request. `src/components/composer.tsx` met the same fault in slice 9 and
+   fixed it with `readOnly`. The key panel still has it. It is a pre-existing
+   fault and it is left alone, because `submit` has no second-request guard and
+   the change needs one.
+
+---
+
 ### 2026-08-23 — slice 9, the keyboard and accessibility pass
 
 Issue [#9](https://github.com/panos-zamos/contact-sheet/issues/9). Every

@@ -202,15 +202,23 @@ export function ensureWorker(node: NodeRow): Handle | null {
   const tick = async (): Promise<void> => {
     if (stopped) return;
 
-    if (Date.now() - h.workerStartedAt > GIVE_UP_MS) {
-      finish(h, 'Error', 'Gave up after ten minutes without a terminal status.');
-      return;
-    }
     const key = keyFor(node.session_id);
     if (!key) {
       // The container restarted and the visitor has not re-entered the key.
       // Wait rather than fail: section 6 says nothing is lost except the wait.
+      //
+      // The give-up clock is pushed forward on every one of these ticks, so it
+      // measures work and not waiting. Read the other way round, a frame that
+      // waits more than ten minutes for a key becomes Error, and Error is
+      // terminal, so resumeSession can never revive it. The wait would then
+      // destroy the frame it is there to protect.
+      h.workerStartedAt = Date.now();
       timer = setTimeout(tick, 2000);
+      return;
+    }
+
+    if (Date.now() - h.workerStartedAt > GIVE_UP_MS) {
+      finish(h, 'Error', 'Gave up after ten minutes without a terminal status.');
       return;
     }
     // Respect the documented per-key concurrency before spending a request.

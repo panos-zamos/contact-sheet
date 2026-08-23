@@ -172,8 +172,27 @@ clean.
 #### Found beside the slice
 
 A high-effort code review of the tree found four defects, all of them older than
-this slice. One was fixed here because it changed a number this slice puts on
-screen. The other three are open — see *What is left*.
+this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
+*What is left*.
+
+---
+
+### 2026-08-23 — the give-up clock destroyed the frame it protects
+
+`src/lib/poller.ts` read the ten-minute give-up clock **before** the key check.
+A container restart drops every key from memory, the frame waits for the visitor
+to enter one, and after ten minutes of waiting the worker called it `Error`.
+`Error` is terminal and `resumeSession` skips it, so entering the key never
+revived the frame. The comment beside the wait says nothing is lost except the
+wait. The code lost the frame.
+
+The clock now measures work, not waiting: every tick that finds no key pushes
+`workerStartedAt` forward. A frame that truly hangs with a key in hand still
+gives up after ten minutes.
+
+The old test advanced 5000 ms against a ten-minute clock, so it could not see
+this. The new test advances eleven minutes. It was run against the unfixed file
+first and fails there, which proves it covers the defect and not the fix.
 
 ---
 
@@ -181,21 +200,21 @@ screen. The other three are open — see *What is left*.
 
 ## What is left
 
-### Open defects, all older than slice 2
+### Open defects, both older than slice 2
 
-1. **`src/lib/poller.ts` gives up on a frame that waits for a key.** The
-   ten-minute give-up clock is read before the key check, so a frame that waits
-   for a re-entered key becomes `Error` after ten minutes. `resumeSession`
-   excludes `Error`, so the frame is then lost for good — the exact failure the
-   comment beside it says it prevents. It is latent today because no client
-   opens the stream. **Slice 3 is the first that does.** The test that covers
-   this advances 5000 ms and cannot see it.
-2. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
+1. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
    remote command passes `IMAGE` alone, so Compose falls back to `latest` from
    the droplet `.env`. `IMAGE_TAG=v2 ./scripts/deploy.sh` builds and ships `v2`,
    then starts a stale `latest` and reports success. This matters at slice 9.
-3. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
+2. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
    `shift` fails under `set -e` before the usage message can print.
+
+Both are recorded on issue
+[#9](https://github.com/panos-zamos/contact-sheet/issues/9), which is the slice
+that deploys and can prove the fix.
+
+The third defect, the give-up clock in `src/lib/poller.ts`, is fixed — see the
+log entry below.
 
 ### The rest
 

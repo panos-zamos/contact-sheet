@@ -254,6 +254,24 @@ describe('a key that is not there yet', () => {
 
     expect(row(node.id).status).toBe('Stored');
   });
+
+  it('still waits after the ten minute give-up time, because Error is terminal', async () => {
+    const sid = newSession(null);
+    const node = insertNode(sid);
+
+    start(node);
+    // Longer than GIVE_UP_MS. The clock must measure work, not waiting: an
+    // Error here could never be revived, because resumeSession skips it.
+    await vi.advanceTimersByTimeAsync(11 * 60_000);
+
+    expect(row(node.id).status).toBe('Pending');
+    expect(submitCount).toBe(0);
+
+    setKey(sid, 'bfl_test_key');
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(row(node.id).status).toBe('Stored');
+  });
 });
 
 describe('an edit', () => {

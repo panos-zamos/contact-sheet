@@ -13,15 +13,24 @@ import {
   The key panel. It is the whole loop through the stack: paste a key, post it,
   read the balance.
 
-  It stands on its own because slice 3 puts a composer beside it and slice 4
-  replaces the page shell under it. Nothing here reaches for the page.
+  Slice 4 puts it in the band above the column browser and hands it the answer
+  it used to ask for. `GET /api/nodes` already says whether the session holds a
+  key, so the panel takes it as a prop and `GET /api/session/key` is gone. One
+  question, one route.
 
   The key is never held. The field is uncontrolled and the value is read once,
   from the FormData of the submit, and sent. It enters no state, no storage and
   no second request. See mvp.md section 6.
 */
 
-type Phase = 'checking' | 'prompt' | 'sending' | 'accepted' | 'held';
+type Phase = 'prompt' | 'sending' | 'accepted' | 'held';
+
+export interface KeyPanelProps {
+  /** Whether the server already holds a key for this session. */
+  held: boolean;
+  /** Told when a key is accepted, so the browser around this can stop asking. */
+  onAccepted: () => void;
+}
 
 interface Balance {
   credits: number;
@@ -39,28 +48,15 @@ function Label({ children, tone }: { children: string; tone: string }) {
   );
 }
 
-export function KeyPanel() {
-  const [phase, setPhase] = useState<Phase>('checking');
+export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
+  const [phase, setPhase] = useState<Phase>(held ? 'held' : 'prompt');
   const [balance, setBalance] = useState<Balance | null>(null);
   const [failure, setFailure] = useState<FailedOutcome | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
-  // Ask once whether the server already holds a key for this session. A
-  // visitor with no cookie gets false, which is the key prompt.
-  useEffect(() => {
-    let live = true;
-    fetch('/api/session/key')
-      .then((res) => (res.ok ? res.json() : { hasKey: false }))
-      .then((body: { hasKey?: boolean }) => {
-        if (live) setPhase(body.hasKey ? 'held' : 'prompt');
-      })
-      .catch(() => {
-        if (live) setPhase('prompt');
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  // `held` is read once, at mount. The browser mounts this only after
+  // `GET /api/nodes` has answered, so the first paint is already the right
+  // one and a visitor with a key never sees the form flash past.
 
   // A rejected key needs the field back under the cursor. An outage does not,
   // because the key in the field is still the right one.
@@ -101,11 +97,12 @@ export function KeyPanel() {
     if (outcome.kind === 'accepted') {
       setBalance({ credits: outcome.credits, resumed: outcome.resumed });
       setPhase('accepted');
+      onAccepted();
       return;
     }
     setFailure(outcome);
     setPhase('prompt');
-  }, []);
+  }, [onAccepted]);
 
   const replace = useCallback(() => {
     setBalance(null);
@@ -114,29 +111,19 @@ export function KeyPanel() {
   }, []);
 
   return (
-    <div className="mt-9 border-t border-line pt-6">
-      {phase === 'checking' && (
-        <p className="font-mono text-xs tracking-[0.06em] text-faint">
-          Checking this session…
-        </p>
-      )}
-
+    <div className="py-4">
+      {/* The held state is one line. The browser under it needs the height,
+          and a visitor whose key already works has nothing to read. */}
       {phase === 'held' && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Label tone="text-check-stored">Key held</Label>
-          <p className="max-w-md text-sm leading-relaxed text-dim">
-            This session already holds a key. It sits in the memory of the
-            server and stops there.
-          </p>
-          <div>
-            <button
-              type="button"
-              onClick={replace}
-              className="rounded-[3px] border border-line2 bg-transparent px-3.5 py-2 text-xs font-medium text-text transition-colors hover:border-accent hover:text-accent"
-            >
-              Use a different key
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={replace}
+            className="text-xs text-dim underline underline-offset-2 transition-colors hover:text-accent"
+          >
+            Use a different key
+          </button>
         </div>
       )}
 

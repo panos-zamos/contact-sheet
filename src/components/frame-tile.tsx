@@ -1,21 +1,31 @@
 'use client';
 
+import { type KeyboardEvent, type RefObject } from 'react';
 import { formatElapsed, useElapsed } from '@/lib/elapsed';
 import { frameView, type FrameKind } from '@/lib/frame-view';
+import { editLabel, editLabelShort } from '@/lib/miller';
 import type { NodeRow } from '@/lib/node';
 
 /*
-  One frame on the sheet.
+  One frame in a column.
 
   The markup, the glyphs and the sizes come from design/miller-columns.html. A
   tile is a square that holds either the stored image or a placeholder, and a
   meta line under it that carries the frame number, a check mark, the state and
   the edit count. Every tile carries data-status with the server's own string,
-  so state styling stays one attribute away.
+  so state styling stays one attribute away — that is what slice 6 needs.
 
-  Slice 3 draws one size tier, the 272 px one. Slice 4 needs all four — 68, 136,
-  272 and 544 — because the column width follows the distance from the selection.
+  The four size tiers are CSS classes, not utilities, because the tier changes
+  the typography of descendants. See the components layer of globals.css.
+
+  The card is the listbox option, not the tile inside it: an option must be a
+  child of its listbox, and the meta line belongs to the same choice as the
+  picture above it.
 */
+
+/** The four column widths. The tile fills its column, so the class carries the
+ *  typography and not the size. */
+export type Tier = 68 | 136 | 272 | 544;
 
 interface Clock {
   /** Browser time the frame started, derived from the server reading. */
@@ -32,13 +42,24 @@ export interface FrameTileProps {
   number: string;
   /** Null until the stream says how old the frame is. */
   clock: Clock | null;
-  /** Frames that name this one as their parent. Always 0 until slice 5. */
+  /** Frames that name this one as their parent. */
   edits: number;
+  tier: Tier;
+  /** The one frame the whole browser is built around. */
+  selected: boolean;
+  /** On the line from a root to the selection. The selection is on it too. */
+  onPath: boolean;
+  /** One option per column carries tabIndex 0. Slice 9 makes the arrows move
+   *  it; this is the half that makes the control reachable at all. */
+  tabIndex: number;
+  onSelect: (id: string) => void;
+  /** Set on the selected card only, so the browser can bring it into view. */
+  cardRef?: RefObject<HTMLDivElement | null>;
 }
 
 /** The state glyphs, drawn at 12×12 in design/miller-columns.html. */
 function Glyph({ kind }: { kind: FrameKind }) {
-  const common = { viewBox: '0 0 12 12', 'aria-hidden': true, className: 'size-[15px] flex-none' };
+  const common = { viewBox: '0 0 12 12', 'aria-hidden': true, className: 'gl' };
   switch (kind) {
     case 'moderated-request':
       return (
@@ -78,7 +99,16 @@ function Glyph({ kind }: { kind: FrameKind }) {
   }
 }
 
-export function FrameTile({ node, number, clock, edits }: FrameTileProps) {
+/** The edit count as a screen reader should hear it. The chevron of the drawn
+ *  label is a direction, not a word. */
+function editsSpoken(count: number): string {
+  if (count === 0) return 'no edits';
+  return count === 1 ? '1 edit' : `${count} edits`;
+}
+
+export function FrameTile({
+  node, number, clock, edits, tier, selected, onPath, tabIndex, onSelect, cardRef,
+}: FrameTileProps) {
   const view = frameView(node.status, !!node.image_id);
 
   // The clock belongs to the server. useElapsed counts from a start time in
@@ -90,58 +120,60 @@ export function FrameTile({ node, number, clock, edits }: FrameTileProps) {
 
   const description = node.effective_prompt ?? node.prompt;
 
+  // The name is composed here rather than read off the tile, for one reason:
+  // the elapsed reading changes ten times a second and must not travel in an
+  // accessible name. The state word does, at every tier, including the 68px
+  // one where it is not on screen.
+  const name = `Frame ${number}, ${view.label}, ${editsSpoken(edits)}, ${description}`;
+
+  const choose = (): void => { onSelect(node.id); };
+  const key = (event: KeyboardEvent<HTMLDivElement>): void => {
+    // Slice 9 owns the arrows. Enter and space are here because an option that
+    // answers a click and nothing else is a control no keyboard can work.
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    choose();
+  };
+
   return (
-    <li className="flex flex-col gap-1.5">
+    <div
+      ref={cardRef}
+      role="option"
+      aria-selected={onPath}
+      aria-label={name}
+      tabIndex={tabIndex}
+      className="card"
+      onClick={choose}
+      onKeyDown={key}
+    >
       <div
         data-status={node.status}
-        className="relative aspect-square w-full flex-none overflow-hidden rounded-[2px] border border-line bg-raised"
+        className={`tile s${tier}${onPath ? ' is-path' : ''}${selected ? ' is-selected' : ''}`}
       >
         {view.kind === 'image' && node.image_id ? (
           // A plain img, not next/image. See design/handoff.md section 6: the
           // optimiser wants sharp inside the standalone image, and the droplet
           // that serves this cannot run a build.
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={`/i/${node.image_id}`}
-            alt={`Frame ${number} — ${description}`}
-            className="block h-full w-full object-cover"
-          />
+          <img src={`/i/${node.image_id}`} alt={`Frame ${number} — ${description}`} />
         ) : (
-          <div
-            className={`flex h-full w-full flex-col items-center justify-center gap-[5px] bg-panel p-1.5 text-center text-dim${
-              view.running ? ' border border-dashed border-line2' : ''
-            }`}
-          >
+          <div className={`ph${view.running ? ' is-running' : ''}`}>
             <Glyph kind={view.kind} />
-            <span className="text-[13px] leading-[1.15]">{view.label}</span>
-            {view.running && (
-              <span className="font-mono text-[17px] tabular-nums text-text">{reading}</span>
-            )}
+            <span className="ph-label">{view.label}</span>
+            {view.running && <span className="ph-elapsed">{reading}</span>}
           </div>
         )}
+        {selected && <span className="notch" aria-hidden="true" />}
       </div>
 
-      <div className="flex items-center gap-1.5 font-mono text-[10px] text-text">
-        <span>{number}</span>
-        <svg
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-          className={`size-[11px] flex-none fill-none ${
-            view.kind === 'image' ? 'stroke-check-stored' : 'stroke-faint'
-          }`}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
+      <div className="meta">
+        <span className={`frame-id${selected ? ' is-sel' : onPath ? ' is-path' : ''}`}>{number}</span>
+        <svg className={`chk ${view.kind === 'image' ? 'ok' : 'wait'}`} viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2 6.4 4.7 9 10 3.2" />
         </svg>
-        <span className="text-[9px] tracking-[0.06em] text-dim">
-          {view.running ? reading : view.label}
-        </span>
-        <span className="ml-auto text-[9px] whitespace-nowrap text-faint">
-          {edits === 0 ? 'no edits' : edits === 1 ? '1 edit ›' : `${edits} edits ›`}
-        </span>
+        <span className="state">{view.running ? reading : view.label}</span>
+        <span className="count">{tier === 68 ? editLabelShort(edits) : editLabel(edits)}</span>
       </div>
-    </li>
+    </div>
   );
 }

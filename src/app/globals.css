@@ -85,3 +85,327 @@
     -webkit-font-smoothing: antialiased;
   }
 }
+
+/*
+  The column browser.
+
+  These are the classes of design/miller-columns.html, ported rather than
+  re-derived. They are CSS and not Tailwind utilities because all three things
+  the browser needs are selector shapes that a utility cannot carry: the four
+  size tiers key typography off an ancestor class (.s68 .ph-label), the state
+  styling keys off an attribute on the tile ([data-status]), and the focus ring
+  changes with the tier (.s544:focus-visible). Slice 6 adds the state shapes and
+  slice 9 the focus pass, and both are the same shape of rule.
+
+  The layer keeps them under the Tailwind utilities, so a utility on a tile
+  still wins.
+*/
+@layer components {
+  /* The five columns. 68 + 136 + 272 + 544 + 272 = 1292, and four 20px gaps
+     make 1372. The block is centred, which puts the selected column about
+     120px right of the frame centre. That is correct. Below 1372 the strip
+     scrolls sideways rather than reflowing, because the widths are the rule. */
+  .strip-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .strip {
+    display: flex;
+    gap: 20px;
+    padding: 0 34px;
+    width: max-content;
+    margin-inline: auto;
+    height: 100%;
+    align-items: flex-start;
+  }
+
+  .col {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    padding: 14px 0 28px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line2) var(--raised);
+  }
+  .col::-webkit-scrollbar {
+    width: 5px;
+  }
+  .col::-webkit-scrollbar-track {
+    background: var(--raised);
+    border-radius: 3px;
+  }
+  .col::-webkit-scrollbar-thumb {
+    background: var(--line2);
+    border-radius: 3px;
+  }
+
+  /* The head names the generation, and it is the only thing that does. It
+     stays put while the column scrolls, unlike the drawn frame, which never
+     scrolled. */
+  .col-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex: none;
+    margin: 0;
+    padding-bottom: 4px;
+    background: var(--ground);
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .col-544 .col-head {
+    color: var(--accent);
+  }
+  /* The selected column ends flush, so the block that sticks to its bottom
+     covers no sliver of the tile behind it. */
+  .col-544 {
+    padding-bottom: 0;
+  }
+
+  .col-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .card {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .tile {
+    position: relative;
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: var(--raised);
+  }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .tile.is-path {
+    border-color: var(--accent);
+  }
+  .tile.is-selected {
+    border: 2px solid var(--accent);
+    border-radius: 3px;
+  }
+  .notch {
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    width: 0;
+    height: 0;
+    border-top: 14px solid var(--accent);
+    border-right: 14px solid transparent;
+  }
+  .s68 .notch {
+    border-top-width: 9px;
+    border-right-width: 9px;
+  }
+
+  /* The .sNN classes carry the tier. Inside a column the drawn size is the
+     column width less the scrollbar gutter, so the tile fills it instead. */
+  .s68 { width: 68px; height: 68px; }
+  .s136 { width: 136px; height: 136px; }
+  .s272 { width: 272px; height: 272px; }
+  .s544 { width: 544px; height: 544px; }
+  .col .tile {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  /* Slice 9 owns the keyboard pass. The ring is here because it is sized per
+     tier, and the same 2px reads differently at 68px and at 544px. */
+  .card:focus-visible {
+    outline: none;
+  }
+  .card:focus-visible .tile {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .card:focus-visible .s544 {
+    outline-width: 3px;
+    outline-offset: 4px;
+  }
+
+  .ph {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    background: var(--panel);
+    color: var(--dim);
+    text-align: center;
+  }
+  /* The dashed edge means "still working". The drawn rule keyed it on
+     data-status="Pending", which left Reasoning, Generating and Ready with a
+     plain box. See design/handoff.md section 7 fix 2. */
+  .ph.is-running {
+    border: 1px dashed var(--line2);
+  }
+  .gl {
+    flex: none;
+  }
+  .s68 .gl { width: 11px; height: 11px; }
+  .s136 .gl { width: 12px; height: 12px; }
+  .s272 .gl,
+  .s544 .gl { width: 15px; height: 15px; }
+
+  .ph-label {
+    line-height: 1.15;
+  }
+  .s136 .ph-label { font-size: 10px; }
+  .s272 .ph-label,
+  .s544 .ph-label { font-size: 13px; }
+
+  .ph-elapsed {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .s68 .ph-elapsed { font-size: 10px; }
+  .s136 .ph-elapsed { font-size: 13px; }
+  .s272 .ph-elapsed,
+  .s544 .ph-elapsed { font-size: 17px; }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+  .meta .chk {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chk.ok { stroke: var(--check-stored); }
+  .chk.wait { stroke: var(--faint); }
+  .meta .state {
+    color: var(--dim);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+  .meta .count {
+    margin-left: auto;
+    color: var(--faint);
+    font-size: 9px;
+    white-space: nowrap;
+  }
+  .frame-id.is-path,
+  .frame-id.is-sel { color: var(--accent); }
+  .col-544 .meta { font-size: 12.5px; }
+  .col-68 .meta { gap: 4px; font-size: 9px; }
+  .col-68 .meta .count { font-size: 8px; }
+
+  /*
+    The 68px tier draws the frame number and the glyph only. The drawn file set
+    the state words at 7.5px and 8px, which nobody can read. The words stay in
+    the markup and leave the screen, so they still reach the accessible name
+    and a screen reader loses nothing. They return at 136px and above.
+    See design/handoff.md section 7 fix 3.
+  */
+  .s68 .ph-label,
+  .col-68 .meta .state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The prompt and the composer sit under the selection, never in a bar of
+     their own. The block stays on screen while the column scrolls. */
+  .sel-block {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 10px;
+    background: var(--ground);
+  }
+  .prompt-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 11px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    background: var(--on-accent);
+  }
+  .prompt {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .behind {
+    margin: 0;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+
+  /* The held fifth slot. The words matter: the slot is not broken, it is
+     waiting. */
+  .held {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 14px;
+    border: 1px dashed var(--line2);
+    border-radius: 2px;
+    background: var(--panel);
+  }
+  .held p {
+    margin: 0;
+    color: var(--dim);
+    font-size: 12px;
+  }
+  .held .held-sub {
+    color: var(--faint);
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+}

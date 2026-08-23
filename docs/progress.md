@@ -1,7 +1,7 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slices 1, 2 and 3 of ten are done, and gate 1 is met.**
+started. Slices 1 to 4 of ten are done, and gates 1 and 6 are met.**
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:
@@ -27,7 +27,7 @@ slice closes.
 | 1 | The shell and the palette | [#1](https://github.com/panos-zamos/contact-sheet/issues/1) | — | **Done** 2026-08-22 |
 | 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | **Done** 2026-08-23 |
 | 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | **Done** 2026-08-23 |
-| 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | Not started |
+| 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
 | 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | Not started |
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | Not started |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | Not started |
@@ -177,6 +177,99 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 
 ---
 
+### 2026-08-23 — slice 4, the column browser
+
+Issue [#4](https://github.com/panos-zamos/contact-sheet/issues/4). Every
+acceptance criterion is met, and **gate 6 is closed** — a reload restores the
+tree with generating frames still counting.
+
+The sheet, the stage and the prompt bar are gone. The page is the browser and
+nothing else.
+
+| File | What changed |
+|---|---|
+| `src/lib/miller.ts` | The port of `design/miller-tree.js` — the width rule, the tree, the five-column window, the packing and the minimap projection |
+| `src/lib/use-frames.ts` | The stream loop from slice 3, moved out of the view, plus the `hasKey` read |
+| `src/components/browser.tsx` | The five columns, the selection, the held slots and the selected block |
+| `src/app/globals.css` | The tile and column CSS of `design/miller-columns.html`, in a components layer |
+| `src/components/frame-tile.tsx` | Four size tiers, `role="option"`, a composed accessible name |
+| `src/components/key-panel.tsx` | Takes `held` as a prop and fetches nothing of its own |
+| `src/app/api/session/key/route.ts` | The `GET` is removed. `hasKey` has one source again |
+| `src/components/sheet.tsx` | Deleted |
+
+#### The three decisions worth reading
+
+1. **Real CSS classes, not four tiers of Tailwind utilities.** Slice 3 chose
+   utilities at one tier and said to weigh it again here. The three things the
+   browser needs cannot be a plain utility: per-tier typography is a descendant
+   selector, state styling is an attribute selector on the tile, and the focus
+   ring changes with the tier. Slice 6 needs the second and slice 9 the third.
+2. **The prompt and the composer sit outside the listbox.** Each column is a
+   `listbox` and each card an `option`. A form inside an option is unreachable
+   once a screen reader enters the list, and a non-option child of a listbox
+   fails the `aria-required-children` audit that gate 8 reads. The block sticks
+   to the bottom of the selected column instead — still the selection's own
+   composer, and still not a global bar.
+3. **The newest frame is the selection until the visitor picks one.** This is
+   what closes gate 6. The selection is not persisted, so a reload always lands
+   on the newest frame, which is the one whose clock the visitor came back to
+   read.
+
+#### What the work found
+
+**The generation subtraction belongs inside `tree()`, not in the labels.**
+`mx()` projects the generation number onto the minimap across seven columns. Had
+the synthetic root been subtracted only where generations are displayed, every
+minimap dot would have sat one column right and the deepest generation would
+have fallen out of the box. Slice 7 would have inherited that silently.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+104 cases, up from 75. `/` still prerenders as static, which proves the tree
+code reached the browser without pulling SQLite in.
+
+The column behaviour was measured in Chrome, not inferred: widths `68, 136,
+272, 544, 272`, the selected column at x=810 in a 1920 viewport, which is 122px
+right of centre and correct. The selected column held its x across selections at
+generation 5, generation 2, generation 1 and a root. Gate 6 was read off the
+screen twice — a reloaded tile read `1:39`, and on a later reload `4:29`, seeded
+from the server and never `0.0s`.
+
+#### Found beside the slice, and fixed
+
+1. **One failed read lost two answers.** `hasKey` now comes from
+   `GET /api/nodes`, which is the right shape, but it coupled two answers to one
+   request. A transient failure told the visitor both that they had no frames
+   and that they held no key, and neither was ever corrected. A failed read is
+   now a state of its own, with a **Try again** that makes the page recoverable.
+2. **A keyless worker ran for ever.** The fix earlier today stopped the give-up
+   clock destroying a frame that waits for a key, but pushing the clock forward
+   on every keyless tick meant it could never fire at all. A visitor who opened
+   the page after a restart and closed the tab left a two-second timer per frame
+   running for the life of the process. A worker that nothing watches is now
+   reaped after ten minutes — reaped and not failed, so the row stays unfinished
+   and entering a key revives it.
+
+#### Not verified, and said plainly
+
+- A 68px tile in the clock state was never painted. Every 68px tile in the
+  fixture was `Stored`.
+- `:focus-visible` has never been drawn at either tier. The CSS is written.
+  Slice 9 owns the pass.
+- Below about a 1150px viewport the strip scrolls sideways. The body never
+  scrolls horizontally and 1200px measures correctly, but narrower cases are
+  unverified.
+
+#### One anomaly left on purpose
+
+The composer sits under the selection, but slice 4 does not send a `parentId` —
+that is slice 5. So Generate makes a root, and the browser jumps back to
+generation 0. Masking it for one slice would hide a real gap and then need
+unpicking. **Slice 5 wires `parentId` and it disappears.**
+
+---
+
 ### 2026-08-23 — slice 3, one frame end to end
 
 Issue [#3](https://github.com/panos-zamos/contact-sheet/issues/3). Every
@@ -283,11 +376,16 @@ first and fails there, which proves it covers the defect and not the fix.
    `next dev` over plain HTTP the seventh frame stalls everything, images
    included. Production runs behind Caddy over HTTP/2 and never meets the cap,
    so this is a dev-loop annoyance. **Left as it is.**
-3. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
+3. **`reg.inFlight` is global but documented as per-key.** The concurrency
+   ceiling counts requests across every session, so one visitor with many frames
+   in flight throttles another whose key has nothing outstanding at the vendor.
+   Keying the counter by session would match the documented limit. **Logged, not
+   fixed.**
+4. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
    remote command passes `IMAGE` alone, so Compose falls back to `latest` from
    the droplet `.env`. `IMAGE_TAG=v2 ./scripts/deploy.sh` builds and ships `v2`,
    then starts a stale `latest` and reports success. This matters at slice 9.
-4. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
+5. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
    `shift` fails under `set -e` before the usage message can print.
 
 The last two are recorded on issue
@@ -299,7 +397,7 @@ log entry below.
 
 ### The rest
 
-1. **Seven slices**, from the column browser to the write-up. Six of the nine
+1. **Six slices**, from edit and vary to the write-up. Five of the nine
    section 11 gates depend on them.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.

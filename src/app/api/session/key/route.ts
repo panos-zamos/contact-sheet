@@ -1,19 +1,13 @@
-import { currentSession, ensureSession, hasKey, setKey } from '@/lib/session';
+import { ensureSession, hasKey, setKey } from '@/lib/session';
 import { resumeSession } from '@/lib/poller';
 import * as bfl from '@/lib/bfl';
 
-/**
- * Answers one question: does this session already hold a key?
- *
- * The panel asks on load, so that a visitor who entered a key before a reload
- * does not see the prompt again. Only the fact travels — the key stays on the
- * server. This reads the session and never creates one, so a request from a
- * visitor with no cookie costs no row and no cookie.
- */
-export async function GET() {
-  const sid = await currentSession();
-  return Response.json({ hasKey: sid ? hasKey(sid) : false });
-}
+/*
+  This route once answered a GET as well: does this session hold a key? It is
+  gone. `GET /api/nodes` answers the same question beside the tree, and the
+  browser reads the tree anyway. Both read the session and neither creates
+  one, so a visitor with no cookie still costs no row and no cookie.
+*/
 
 /** Takes the visitor key into memory, proves it works, and resumes any node
  *  that was still running when the container last stopped. */

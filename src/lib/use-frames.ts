@@ -1,23 +1,17 @@
-'use client';
-
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Composer } from '@/components/composer';
-import { FrameTile } from '@/components/frame-tile';
-import { startedAtFromServer } from '@/lib/elapsed';
-import { frameNumber } from '@/lib/frame-view';
-import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
+import { startedAtFromServer } from './elapsed';
+import { TERMINAL, type NodeRow, type NodeStatus } from './node';
 
-/*
-  The sheet. It holds every frame of the session and it owns the streams.
-
-  One EventSource per frame that is not terminal. This is a requirement and not
-  a nicety: GET /api/nodes starts no worker, so a frame that nobody opens a
-  stream for sits at Pending for ever after a reload. See docs/flows.md
-  section 5.
-
-  Slice 4 replaces this grid with the five-column browser. The stream handling,
-  the clock anchoring and the tile survive that; the grid does not.
-*/
+/**
+ * Every frame of the session, and the streams that keep them moving.
+ *
+ * This is the loop slice 3 wrote inside the sheet. It is moved here unchanged,
+ * because gate 6 rests on it and the column browser around it is large enough
+ * to hide a change to it. One `EventSource` per frame that is not terminal.
+ * That is a requirement and not a nicety: `GET /api/nodes` starts no worker, so
+ * a frame that nobody opens a stream for sits at `Pending` for ever after a
+ * reload. See `docs/flows.md` section 5.
+ */
 
 /** What the stream adds to the row it opens with. */
 type StateEvent = NodeRow & { elapsedMs: number };
@@ -38,17 +32,50 @@ interface FailedEvent {
   detail: string | null;
 }
 
-interface Clock {
+export interface Clock {
   startedAt: number;
   seedMs: number;
+}
+
+/**
+ * How the one read of `GET /api/nodes` went.
+ *
+ * `failed` exists because that read carries two answers — the frames and
+ * whether the session holds a key. An empty sheet and a sheet that could not
+ * be read look the same in the data and are not the same thing, and a failure
+ * that is drawn as "no frames, no key" tells the visitor two false things at
+ * once. Neither is corrected later, because the read happens once.
+ */
+export type SheetRead = 'reading' | 'ready' | 'failed';
+
+export interface Frames {
+  /** Null until the read succeeds. A failed read leaves it null, because
+   *  nothing is known about the sheet, not that the sheet is empty. */
+  nodes: NodeRow[] | null;
+  /** Whether the server holds a key for this session. `GET /api/nodes` answers
+   *  it, so nothing else has to ask. Read only when `read` is `ready`. */
+  hasKey: boolean;
+  read: SheetRead;
+  /** Asks again. The only way out of `failed`, short of a reload. */
+  retry: () => void;
+  clocks: Record<string, Clock>;
+  /** Frames whose stream closed on a status answer and has not come back. */
+  outOfTouch: number;
+  /** Puts a row on the sheet, or replaces the one with the same id. */
+  put: (row: NodeRow) => void;
+  keyAccepted: () => void;
 }
 
 /** The first wait before a dropped stream is reopened. It doubles to 30 s. */
 const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
 
-export function Sheet() {
+export function useFrames(): Frames {
   const [nodes, setNodes] = useState<NodeRow[] | null>(null);
+  const [hasKey, setHasKey] = useState(false);
+  const [read, setRead] = useState<SheetRead>('reading');
+  /** Bumped by retry(), which is what makes the read below run again. */
+  const [attempt, setAttempt] = useState(0);
   const [clocks, setClocks] = useState<Record<string, Clock>>({});
   /** Frames whose stream closed on a status and has not come back yet. */
   const [dropped, setDropped] = useState<Record<string, true>>({});
@@ -86,21 +113,46 @@ export function Sheet() {
     });
   }, []);
 
-  // The whole tree, once. This route starts nothing — it only reads.
+  const keyAccepted = useCallback(() => { setHasKey(true); }, []);
+
+  // Both changes belong to the click, not to the effect: React reports a
+  // setState in an effect body as a cascading render, and this one has no
+  // reason to be there.
+  const retry = useCallback(() => {
+    setRead('reading');
+    setAttempt((n) => n + 1);
+  }, []);
+
+  // The whole tree, once. This route starts nothing — it only reads, and it
+  // reads the session without creating one. It answers hasKey in the same
+  // breath, which is why no second route has to.
+  //
+  // A status the route never sends, or a request that never arrives, is a
+  // failure and is reported as one. It is not an empty sheet. A visitor whose
+  // container was restarting must not be told that their frames are gone and
+  // that they hold no key, and then be left with no way to ask again.
   useEffect(() => {
     let live = true;
     fetch('/api/nodes')
-      .then((res) => (res.ok ? res.json() : { nodes: [] }))
-      .then((body: { nodes?: NodeRow[] }) => {
-        if (live) setNodes(body.nodes ?? []);
+      .then((res) => {
+        if (!res.ok) throw new Error(`GET /api/nodes answered ${res.status}`);
+        return res.json() as Promise<{ nodes?: NodeRow[]; hasKey?: boolean }>;
+      })
+      .then((body) => {
+        if (!live) return;
+        setNodes(body.nodes ?? []);
+        setHasKey(!!body.hasKey);
+        setRead('ready');
       })
       .catch(() => {
-        if (live) setNodes([]);
+        // Neither answer arrived, so neither is guessed at. `nodes` stays
+        // null, which also keeps the stream effect below from running.
+        if (live) setRead('failed');
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
 
   const streams = useRef<Map<string, EventSource>>(new Map());
   const retryIn = useRef<Map<string, number>>(new Map());
@@ -198,57 +250,11 @@ export function Sheet() {
     };
   }, []);
 
-  const edits = new Map<string, number>();
-  for (const node of nodes ?? []) {
-    if (node.parent_id) edits.set(node.parent_id, (edits.get(node.parent_id) ?? 0) + 1);
-  }
-
   // The clock on a frame whose stream dropped keeps counting, and that is
   // right: it reads the age of the frame from the server anchor, and the
   // worker on the server carries on whatever the browser hears. What is lost
-  // is the news, so the sheet says that and does not freeze the number.
+  // is the news, so the browser says that and does not freeze the number.
   const outOfTouch = (nodes ?? []).filter((n) => !TERMINAL.has(n.status) && dropped[n.id]).length;
 
-  return (
-    <section className="mt-9 flex flex-col gap-6 border-t border-line pt-6">
-      <Composer onCreated={replaceRow} />
-
-      <h2 className="font-mono text-[9px] tracking-[0.1em] text-faint uppercase">
-        {nodes === null
-          ? 'Reading your sheet…'
-          : nodes.length === 0
-            ? 'No frames yet'
-            : `${nodes.length} ${nodes.length === 1 ? 'frame' : 'frames'}`}
-      </h2>
-
-      {outOfTouch > 0 && (
-        <p role="status" aria-live="polite" className="max-w-md text-xs leading-relaxed text-dim">
-          {outOfTouch === 1
-            ? 'The sheet lost the connection to 1 frame and is trying again. The frame carries on either way.'
-            : `The sheet lost the connection to ${outOfTouch} frames and is trying again. They carry on either way.`}
-        </p>
-      )}
-
-      {nodes !== null && nodes.length === 0 && (
-        <p className="max-w-md text-xs leading-relaxed text-faint">
-          Type a prompt and press Generate. The frame appears here before the
-          model knows about it, and it counts up until the image is on disk.
-        </p>
-      )}
-
-      {nodes !== null && nodes.length > 0 && (
-        <ul className="grid list-none grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-5 gap-y-2.5">
-          {nodes.map((node, index) => (
-            <FrameTile
-              key={node.id}
-              node={node}
-              number={frameNumber(index)}
-              clock={clocks[node.id] ?? null}
-              edits={edits.get(node.id) ?? 0}
-            />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+  return { nodes, hasKey, read, retry, clocks, outOfTouch, put: replaceRow, keyAccepted };
 }

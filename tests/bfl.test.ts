@@ -113,3 +113,33 @@ describe('fetchSample', () => {
     expect(mime).toBe('image/jpeg');
   });
 });
+
+/**
+ * The vendor never answers 401 for a bad key on GET /v1/credits. Measured on
+ * 2026-08-23: a well-formed key it does not know gives 403 "Not authenticated",
+ * and a key it cannot parse gives 422 "Invalid API key format". The route read
+ * only 401 before this, so every rejected key reached the visitor as a vendor
+ * outage. These cases hold the measurement in place.
+ */
+describe('isKeyRejection', () => {
+  it('counts the three statuses that mean the key is the problem', () => {
+    expect(bfl.isKeyRejection(401)).toBe(true);
+    expect(bfl.isKeyRejection(403)).toBe(true);
+    expect(bfl.isKeyRejection(422)).toBe(true);
+  });
+
+  it('leaves a rate limit and a vendor fault outside the set', () => {
+    expect(bfl.isKeyRejection(429)).toBe(false);
+    expect(bfl.isKeyRejection(500)).toBe(false);
+    expect(bfl.isKeyRejection(502)).toBe(false);
+    expect(bfl.isKeyRejection(503)).toBe(false);
+  });
+
+  it('carries the vendor status on the error the route reads', async () => {
+    stubFetch(new Response('{"detail":"Not authenticated"}', { status: 403 }));
+    await expect(bfl.credits('a-key-the-vendor-does-not-know')).rejects.toMatchObject({
+      name: 'BflError',
+      status: 403,
+    });
+  });
+});

@@ -1,7 +1,7 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slice 1 of ten is done.**
+started. Slices 1 and 2 of ten are done.**
 
 This is the running record. It carries what was built, what the work found, and
 what is left. Two other documents sit beside it and do not repeat it:
@@ -25,7 +25,7 @@ slice closes.
 | # | Slice | Issue | Gate | State |
 |---|---|---|---|---|
 | 1 | The shell and the palette | [#1](https://github.com/panos-zamos/contact-sheet/issues/1) | — | **Done** 2026-08-22 |
-| 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | Not started |
+| 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | **Done** 2026-08-23 |
 | 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | Not started |
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | Not started |
 | 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | Not started |
@@ -106,12 +106,101 @@ only. After the build:
 - the page was opened at `localhost:3100` and read against the drawn ground,
   panel and accent
 
+### 2026-08-23 — slice 2, key entry and the credit balance
+
+Issue [#2](https://github.com/panos-zamos/contact-sheet/issues/2). Every
+acceptance criterion is met. Built by a subagent, verified here. This is the
+first slice where the browser talks to the server.
+
+| File | What changed |
+|---|---|
+| `src/components/key-panel.tsx` | The panel. Five phases: checking, prompt, sending, accepted, held |
+| `src/lib/key-outcome.ts` | The response-to-outcome mapping, away from React so it tests under the node environment |
+| `src/app/api/session/key/route.ts` | A `GET` that answers whether the session holds a key, and the corrected failure mapping |
+| `src/lib/bfl.ts` | `isKeyRejection`, which holds the measured vendor statuses |
+| `src/app/page.tsx` | The panel replaces the slice 1 placeholder line, which was no longer true |
+| `src/lib/poller.ts` | `resumeSession` counts only the frames it restarted |
+
+#### The decisions
+
+1. **The panel is a client component that asks a new `GET /api/session/key`.**
+   A server component could read the key holder with no flash, but it would
+   import `src/lib/db.ts`, which opens SQLite when the module loads. Under
+   `output: "standalone"` that runs during the build prerender pass. The build
+   confirms the choice — `/` still prerenders as static.
+2. **The key never enters React state.** The input is uncontrolled, the value is
+   read once from the `FormData` of the submit, and `preventDefault` stops the
+   browser from putting it in the query string.
+3. **The field is cleared on 200 and 401, and kept on 400 and 502.** A rejected
+   key is worth nothing. A key that reached no vendor was never checked, and a
+   visitor who must paste it again reads an outage as their own mistake.
+
+#### What the work found
+
+**The vendor never answers 401.** Measured against `GET /v1/credits` on
+2026-08-23: a well-formed key the vendor does not know returns **403 `Not
+authenticated`**, and a key it cannot parse returns **422 `Invalid API key
+format`**. The route tested `err.status === 401` alone, so every rejected key
+reached the visitor as "Could not reach Black Forest Labs." — the opposite of
+what the issue asked for. `bfl.isKeyRejection` now holds the measured set, and
+the route still answers 401 outward. `create` must not reuse it: that call
+carries a body, so a 422 there means a bad prompt, not a bad key.
+
+**`hasKey` now has two sources.** `GET /api/nodes` already returned it. The new
+`GET /api/session/key` returns it too, because the nodes route reads the whole
+tree for one boolean and returns no balance. Slice 4 should collapse them.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+56 cases, up from 39. `/` still prerenders as static, which proves no session or
+database code reached the page bundle.
+
+The three paths were driven by hand in Chrome against a production build, not
+the dev server. A real key returned a real balance. A junk key returned "That
+key was not accepted." and cleared the field. A vendor outage was simulated with
+a local server answering 500, and it reads differently from a rejection and
+keeps the key in the field.
+
+The key does not leak. It is never in the serialised DOM, because the `value`
+attribute is never set. `localStorage`, `sessionStorage` and IndexedDB are all
+empty. `fetch`, `XMLHttpRequest` and `sendBeacon` were wrapped before the
+submit, and exactly one request carried the key — the one POST. The address bar
+stays clean. The server log and the SQLite file were grepped for the key and are
+clean.
+
+#### Found beside the slice
+
+A high-effort code review of the tree found four defects, all of them older than
+this slice. One was fixed here because it changed a number this slice puts on
+screen. The other three are open — see *What is left*.
+
+---
+
 ---
 
 ## What is left
 
-1. **Nine slices**, from key entry to the write-up. Seven of the nine section 11
-   gates depend on them.
+### Open defects, all older than slice 2
+
+1. **`src/lib/poller.ts` gives up on a frame that waits for a key.** The
+   ten-minute give-up clock is read before the key check, so a frame that waits
+   for a re-entered key becomes `Error` after ten minutes. `resumeSession`
+   excludes `Error`, so the frame is then lost for good — the exact failure the
+   comment beside it says it prevents. It is latent today because no client
+   opens the stream. **Slice 3 is the first that does.** The test that covers
+   this advances 5000 ms and cannot see it.
+2. **`scripts/deploy.sh` does not forward `IMAGE_TAG` to the droplet.** The
+   remote command passes `IMAGE` alone, so Compose falls back to `latest` from
+   the droplet `.env`. `IMAGE_TAG=v2 ./scripts/deploy.sh` builds and ships `v2`,
+   then starts a stale `latest` and reports success. This matters at slice 9.
+3. **`scripts/deploy.sh --via` with no value exits silently.** The trailing
+   `shift` fails under `set -e` before the usage message can print.
+
+### The rest
+
+1. **Eight slices**, from the first frame to the write-up. Seven of the nine
+   section 11 gates depend on them.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
 3. **The shell holds no header and no chrome bar**, because the drawn 1440×900

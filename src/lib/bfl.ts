@@ -73,6 +73,25 @@ async function call(key: string, path: string, init?: RequestInit): Promise<unkn
   return res.json();
 }
 
+/**
+ * Whether a failed `credits` call means the key is the problem.
+ *
+ * Measured on 2026-08-23 against `GET /v1/credits`, because the answer is not
+ * the one the schema suggests. The endpoint never answers 401:
+ *
+ *   - 403 `Not authenticated` — a well-formed key that the vendor does not know
+ *   - 422 `Invalid API key format` — a key the vendor cannot even parse
+ *
+ * `GET /v1/credits` carries no body, so a 422 there can only be about the key.
+ * Do not reuse this for `create`, which does carry a body and where a 422 means
+ * a bad prompt or a bad size.
+ *
+ * 429 and 5xx stay outside this set. A rate-limited key was not rejected.
+ */
+export function isKeyRejection(status: number): boolean {
+  return status === 401 || status === 403 || status === 422;
+}
+
 /** Verifies a key and returns the credit balance. 1 credit is 1 US cent. */
 export async function credits(key: string): Promise<number> {
   const body = (await call(key, '/credits')) as { credits?: number };

@@ -1,8 +1,14 @@
+import { KeyPanel } from '@/components/key-panel';
+
 /*
-  The shell. Slice 1 draws the ground, the panel and the accent, and nothing
-  acts yet. The five-column browser of design/miller-columns.html replaces this
-  block in slice 4, so nothing here claims a header or a chrome bar that the
-  drawn frame does not have.
+  The shell. Slice 1 drew the ground, the panel and the accent, and slice 2
+  puts the first working control inside it. The five-column browser of
+  design/miller-columns.html replaces this block in slice 4, so nothing here
+  claims a header or a chrome bar that the drawn frame does not have.
+
+  This stays a server component. It imports no session code, because
+  src/lib/db.ts opens SQLite when the module loads and a page must not carry
+  that into the build.
 */
 export default function Home() {
   return (
@@ -22,10 +28,7 @@ export default function Home() {
           in a tree.
         </p>
 
-        <p className="mt-9 border-t border-line pt-5 font-mono text-xs leading-relaxed tracking-[0.06em] text-faint">
-          The server is complete and the interface is not. This page is the
-          shell it is built into.
-        </p>
+        <KeyPanel />
       </section>
     </main>
   );

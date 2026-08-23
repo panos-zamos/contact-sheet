@@ -1,6 +1,19 @@
-import { ensureSession, setKey } from '@/lib/session';
+import { currentSession, ensureSession, hasKey, setKey } from '@/lib/session';
 import { resumeSession } from '@/lib/poller';
 import * as bfl from '@/lib/bfl';
+
+/**
+ * Answers one question: does this session already hold a key?
+ *
+ * The panel asks on load, so that a visitor who entered a key before a reload
+ * does not see the prompt again. Only the fact travels — the key stays on the
+ * server. This reads the session and never creates one, so a request from a
+ * visitor with no cookie costs no row and no cookie.
+ */
+export async function GET() {
+  const sid = await currentSession();
+  return Response.json({ hasKey: sid ? hasKey(sid) : false });
+}
 
 /** Takes the visitor key into memory, proves it works, and resumes any node
  *  that was still running when the container last stopped. */
@@ -15,7 +28,11 @@ export async function POST(request: Request) {
   try {
     balance = await bfl.credits(key.trim());
   } catch (err) {
-    const status = err instanceof bfl.BflError && err.status === 401 ? 401 : 502;
+    // The browser only needs two answers: the key is wrong, or the vendor did
+    // not answer. bfl.isKeyRejection holds the measured statuses that mean the
+    // first. The route keeps 401 outward, whatever the vendor sent inward.
+    const rejected = err instanceof bfl.BflError && bfl.isKeyRejection(err.status);
+    const status = rejected ? 401 : 502;
     return Response.json(
       { error: status === 401 ? 'That key was not accepted.' : 'Could not reach Black Forest Labs.' },
       { status },

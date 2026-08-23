@@ -293,7 +293,9 @@ export function Composer({
           </div>
           <p className="text-[10.5px] leading-relaxed text-faint">
             Start a new frame sends the same words with no parent.{' '}
-            {held ? held.hint : 'Vary this repeats this frame at a new seed.'}
+            {held
+              ? held.hint
+              : 'Vary this repeats this frame at a new seed, as a sibling beside it.'}
           </p>
         </>
       )}

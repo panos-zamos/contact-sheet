@@ -1,0 +1,115 @@
+/*
+  PROTOTYPE — throwaway. Delete with the route above it.
+
+  Everything here is scoped under .proto-a / .proto-b / .proto-c so
+  src/app/globals.css keeps its meaning. The variants reuse the real classes,
+  and each one only changes where .sel-block sits.
+*/
+
+/* ---- A. The block stays where slice 4 put it: sticky at the column bottom.
+        The only addition is a header row that names its target, because the
+        position no longer does. ---- */
+.proto-a .sel-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px 7px 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+}
+.proto-a .sel-head img {
+  width: 34px;
+  height: 34px;
+  border-radius: 2px;
+  object-fit: cover;
+}
+.proto-a .sel-head .who {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ---- B. The block goes back inside the selected card, under its meta line,
+        exactly as design/miller-columns.html has it. Nothing is pinned, so it
+        scrolls away with the frame it belongs to. ---- */
+.proto-b .sel-block {
+  position: static;
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+/* ---- C. The block leaves the column and becomes a bar under the whole
+        strip, which is what mvp.md section 10 describes. It is honestly
+        global, so it has to name its target. ---- */
+.proto-c .page-bar {
+  flex: none;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  padding: 12px 34px 16px;
+}
+.proto-c .page-bar .inner {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  max-width: 1372px;
+  margin-inline: auto;
+}
+.proto-c .page-bar img {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  object-fit: cover;
+}
+.proto-c .page-bar .who {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* ---- The switcher. Loud on purpose, so nobody mistakes it for the design. ---- */
+.proto-switch {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 999px;
+  background: #101010;
+  color: #fff;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 45%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.proto-switch button {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #2b2b2b;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+.proto-switch .now {
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.proto-switch .tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #d2691e;
+  color: #fff;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}

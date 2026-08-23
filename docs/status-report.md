@@ -118,8 +118,8 @@ worth saying plainly rather than presenting as one clean fix.
 | 1 | **The poller can bill a generation twice.** A network failure after the vendor accepts a task makes the next tick resend the identical body | Needs an idempotency design, and the vendor may not support one. Needs a network failure at an exact moment |
 | 2 | **One stream per frame meets the six-connection cap on HTTP/1.1** | Production runs behind Caddy over HTTP/2 and never meets it. A dev-loop annoyance |
 | 3 | **The concurrency ceiling is global but documented as per-key** | One visitor can throttle another. Low impact at this scale |
-| 4 | **`IMAGE_TAG` is not forwarded to the droplet** | A tagged deploy starts a stale image and reports success. On issue #9 |
-| 5 | **`deploy.sh --via` with no value exits silently** | Cosmetic. On issue #9 |
+| 4 | **`IMAGE_TAG` is not forwarded to the droplet** | A tagged deploy starts a stale image and reports success. On issue #11 |
+| 5 | **`deploy.sh --via` with no value exits silently** | Cosmetic. On issue #11 |
 
 ---
 
@@ -146,6 +146,16 @@ most visitors will ever see the product.
 **Do not cut slice 9.** The deploy no longer rides on it, so the risk that
 sank with it is gone — but gate 8 is a stated gate and a reviewer at an image
 company will look at it.
+
+### Nice to have
+
+**Space and Escape, between the browser and the composer.** Space on a frame
+moves the focus to the prompt field. Escape returns the focus to the same frame
+and keeps what was typed. It closes no gate, because Tab already reaches the
+composer from the selected column — the two keys make the move shorter, not
+possible. It is about ten lines, and the `selectedCard` ref that slice 4 already
+holds is the whole return path. Asked for on Sunday 2026-08-23 and recorded on
+issue [#9](https://github.com/panos-zamos/contact-sheet/issues/9).
 
 ---
 

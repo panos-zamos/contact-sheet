@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
 import { KeyPanel } from '@/components/key-panel';
@@ -23,22 +23,40 @@ import type { NodeRow } from '@/lib/node';
   same x.
 */
 
-/** The prompt and the composer, directly under the selection.
+/** The prompt and the composer, directly under the selected card.
 
-    The block is not inside the listbox. An option holds a picture and its
-    words, and a form inside one is unreachable to a screen reader that has
-    entered the list. It sits under the column instead and stays on screen
-    while the column scrolls, so it is still the selection's own composer and
-    never a bar of its own. */
-function SelectedBlock({ node, onCreated }: { node: NodeRow; onCreated: (row: NodeRow) => void }) {
+    The block is not a child of the `role="option"` element. A form inside a
+    widget role is the axe `nested-interactive` failure that gate 8 reads, and
+    a screen reader that has entered the list cannot reach it. The card and
+    the block share a `role="group"` instead, which is a legal child of a
+    listbox and takes arbitrary content. The block stays after the option, so
+    the DOM order, the drawn order and the focus order all agree.
+
+    See issue #5, the five placement notes. */
+function SelectedBlock({
+  node, prompt, onPrompt, onCreated, fieldRef, blockRef,
+}: {
+  node: NodeRow;
+  prompt: string;
+  onPrompt: (value: string) => void;
+  onCreated: (row: NodeRow) => void;
+  fieldRef: RefObject<HTMLInputElement | null>;
+  blockRef: RefObject<HTMLDivElement | null>;
+}) {
   const rewritten = node.effective_prompt && node.effective_prompt !== node.prompt;
   return (
-    <div className="sel-block" role="group" aria-label="The selected frame">
+    <div className="sel-block" ref={blockRef}>
       <div className="prompt-row">
         <p className="prompt">{node.effective_prompt ?? node.prompt}</p>
       </div>
       {rewritten && <p className="behind">You asked for: {node.prompt}</p>}
-      <Composer onCreated={onCreated} />
+      <Composer
+        prompt={prompt}
+        onPrompt={onPrompt}
+        onCreated={onCreated}
+        selected={node}
+        fieldRef={fieldRef}
+      />
     </div>
   );
 }
@@ -47,6 +65,15 @@ export function Browser() {
   const { nodes, hasKey, read, retry, clocks, outOfTouch, put, keyAccepted } = useFrames();
   /** Null until the visitor picks one. See `selectedId` below. */
   const [chosen, setChosen] = useState<string | null>(null);
+
+  // The typed prompt lives here and not in the composer. The block sits under
+  // the selected card now, so it remounts every time the selection moves, and
+  // a string held in the composer would be lost on every click. Decision 2 of
+  // issue #5 exists because re-typing is the expensive thing, and decision 3
+  // sends the focus into this field on a click — a field that emptied itself
+  // there would break both rules at once. The empty-sheet composer reads the
+  // same string, so a prompt typed before the first frame survives it.
+  const [prompt, setPrompt] = useState('');
 
   const rows = useMemo(() => nodes ?? [], [nodes]);
 
@@ -91,8 +118,45 @@ export function Browser() {
   // around it stays where the visitor left it. Slice 9 owns the same move
   // across columns.
   const selectedCard = useRef<HTMLDivElement | null>(null);
+  const selectedBlock = useRef<HTMLDivElement | null>(null);
+  const promptField = useRef<HTMLInputElement | null>(null);
+  /** Set by a pointer click and read once by the effect below. */
+  const wantsField = useRef(false);
+
+  // Decision 3 of issue #5: a click on a frame moves the focus to the prompt
+  // field. Pointer only. Keyboard selection must not move the focus, because
+  // slice 9 makes the arrows walk the column and a focused text field would
+  // swallow them. A `div` fires no click for Enter or space, and a click that
+  // a screen reader synthesises carries `detail` 0, so the pointer test is the
+  // count of clicks and not the key handler.
+  const select = useCallback((id: string, pointer: boolean) => {
+    if (!pointer) {
+      setChosen(id);
+      return;
+    }
+    // A click on the frame that is already selected changes no state, so no
+    // effect runs and the focus has to move here.
+    if (id === selectedId) {
+      promptField.current?.focus({ preventScroll: true });
+      return;
+    }
+    wantsField.current = true;
+    setChosen(id);
+  }, [selectedId]);
+
   useEffect(() => {
+    // The card first, then the block. The block is about 150px under a 544px
+    // tile, so `nearest` on the card alone can leave the form below the fold.
+    // The block runs last and wins where the two disagree, and the card scroll
+    // still fixes the case where the selection is far above the fold.
     selectedCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    selectedBlock.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (wantsField.current) {
+      wantsField.current = false;
+      // The scroll above already put the block where it belongs, so the focus
+      // must not move the column again.
+      promptField.current?.focus({ preventScroll: true });
+    }
   }, [selectedId]);
 
   return (
@@ -156,7 +220,7 @@ export function Browser() {
               the model knows about it, and it counts up until the image is on
               disk. Every frame you make from it becomes a column of its own.
             </p>
-            <Composer onCreated={created} />
+            <Composer prompt={prompt} onPrompt={setPrompt} onCreated={created} />
           </div>
         </div>
       )}
@@ -215,26 +279,50 @@ export function Browser() {
                       {col.items.map((id) => {
                         const node = byId.get(id);
                         if (!node) return null;
-                        return (
+                        const number = numbers.get(id) ?? '000';
+                        const isSelected = id === selectedId;
+                        const tile = (
                           <FrameTile
                             key={id}
                             node={node}
-                            number={numbers.get(id) ?? '000'}
+                            number={number}
                             clock={clocks[id] ?? null}
                             edits={editCount(t, id)}
                             tier={tier}
-                            selected={id === selectedId}
+                            selected={isSelected}
                             onPath={onPath.has(id)}
                             tabIndex={id === stop ? 0 : -1}
-                            onSelect={setChosen}
-                            cardRef={id === selectedId ? selectedCard : undefined}
+                            onSelect={select}
+                            cardRef={isSelected ? selectedCard : undefined}
                           />
+                        );
+                        if (!isSelected) return tile;
+                        // The group holds the option and the block, which is
+                        // what keeps the form out of the option. The name
+                        // carries the frame number, because the drawn position
+                        // says which frame this acts on and a screen reader
+                        // gets no position cue.
+                        return (
+                          <div
+                            key={id}
+                            role="group"
+                            aria-label={`Frame ${number} and the composer for it`}
+                            className="sel-group"
+                          >
+                            {tile}
+                            <SelectedBlock
+                              node={node}
+                              prompt={prompt}
+                              onPrompt={setPrompt}
+                              onCreated={created}
+                              fieldRef={promptField}
+                              blockRef={selectedBlock}
+                            />
+                          </div>
                         );
                       })}
                     </div>
                   )}
-
-                  {isSelectedColumn && <SelectedBlock node={selected} onCreated={created} />}
                 </section>
               );
             })}

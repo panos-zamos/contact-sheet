@@ -1,6 +1,6 @@
 'use client';
 
-import { type KeyboardEvent, type RefObject } from 'react';
+import { type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { formatElapsed, useElapsed } from '@/lib/elapsed';
 import { frameView, type FrameKind } from '@/lib/frame-view';
 import { editLabel, editLabelShort } from '@/lib/miller';
@@ -52,7 +52,10 @@ export interface FrameTileProps {
   /** One option per column carries tabIndex 0. Slice 9 makes the arrows move
    *  it; this is the half that makes the control reachable at all. */
   tabIndex: number;
-  onSelect: (id: string) => void;
+  /** `pointer` says the selection came from a click and not from a key. The
+   *  browser moves the focus into the prompt field for a click only — see
+   *  decision 3 of issue #5. */
+  onSelect: (id: string, pointer: boolean) => void;
   /** Set on the selected card only, so the browser can bring it into view. */
   cardRef?: RefObject<HTMLDivElement | null>;
 }
@@ -126,13 +129,19 @@ export function FrameTile({
   // one where it is not on screen.
   const name = `Frame ${number}, ${view.label}, ${editsSpoken(edits)}, ${description}`;
 
-  const choose = (): void => { onSelect(node.id); };
+  const choose = (pointer: boolean): void => { onSelect(node.id, pointer); };
+
+  // A click from a mouse, a pen or a finger reports a click count of 1 or more.
+  // A click that assistive technology synthesises reports 0, and that one is a
+  // keyboard action wearing a click, so it must not move the focus.
+  const point = (event: MouseEvent<HTMLDivElement>): void => { choose(event.detail > 0); };
+
   const key = (event: KeyboardEvent<HTMLDivElement>): void => {
     // Slice 9 owns the arrows. Enter and space are here because an option that
     // answers a click and nothing else is a control no keyboard can work.
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    choose();
+    choose(false);
   };
 
   return (
@@ -143,7 +152,7 @@ export function FrameTile({
       aria-label={name}
       tabIndex={tabIndex}
       className="card"
-      onClick={choose}
+      onClick={point}
       onKeyDown={key}
     >
       <div

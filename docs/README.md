@@ -68,11 +68,11 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | The column browser — five columns, one per generation | `src/components/browser.tsx`, `src/lib/miller.ts` | Built. Slice 4. It replaces the sheet, the stage and the bar |
 | The tree, the window and the minimap projection | `src/lib/miller.ts` | Built. Ported from `design/miller-tree.js` |
 | The stream loop and the tree read | `src/lib/use-frames.ts` | Built. One `EventSource` per unfinished frame |
-| The composer | `src/components/composer.tsx` | Built. It takes no `parentId` yet — slice 5 |
-| `Vary this` and `Start a new frame` actions | — | Planned, slice 5. The server already accepts a parent and a seed. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
+| The composer | `src/components/composer.tsx` | Built. Slice 5 gave it the parent and the two sibling actions. It sits under the selected card, inside a `role="group"` with the option |
+| `Vary this` and `Start a new frame` actions | `src/components/composer.tsx` | Built. Slice 5. Both sit beside Generate in the selected block. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
 | The held states — moderation, error, not found | — | Planned, slice 6. Every tile already carries `data-status` |
 | The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
-| The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 puts that button in the selected block instead |
+| The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 put that button in the selected block instead |
 | Deepen or branch, measured | — | Planned, [#13](https://github.com/panos-zamos/contact-sheet/issues/13). It tests the rule that the selection follows the new child |
 | Demo mode with a prepared tree | — | Planned, slice 8 |
 | Keyboard operation and a Lighthouse accessibility score of 95 | — | Planned, slice 9. The listbox structure and roving `tabIndex` are in place; the arrows and the focus pass are not |
@@ -107,8 +107,8 @@ afternoon, so the live URL still serves the `create-next-app` scaffold. Section
 | # | Gate | Status |
 |---|---|---|
 | 1 | A visitor with a key generates an image | **Met locally**, slice 3 on 2026-08-23. Two real frames seen on screen. Waits on a deploy |
-| 2 | That visitor edits it and gets a child | Server path proven live. No interface yet — slice 5 |
-| 3 | A second edit makes a sibling, and both survive | Server path proven live. No interface yet — slice 5 |
+| 2 | That visitor edits it and gets a child | Server path proven live. The interface is built — slice 5. **The browser half is unproven**: no key reached the machine, so no edit ran |
+| 3 | A second edit makes a sibling, and both survive | Server path proven live. The interface is built — slice 5, through a second Generate or one press of `Vary this`. **Unproven** for the same reason as gate 2 |
 | 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
 | 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card yet — slice 6 |
 | 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. Waits on a deploy |

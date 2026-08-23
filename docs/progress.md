@@ -1,8 +1,8 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slices 1 to 4 of ten are done, and gates 1 and 6 are met on this
-machine.**
+started. Slices 1 to 5 of ten are done, and gates 1 and 6 are met on this
+machine. Gates 2 and 3 wait on a key.**
 
 **Nothing built today is deployed.** Section 11 opens with "done means
 deployed", so a gate met on a laptop is not met. The last deploy ran on Saturday
@@ -40,7 +40,7 @@ behind it.
 | 2 | Key entry and the credit balance | [#2](https://github.com/panos-zamos/contact-sheet/issues/2) | — | **Done** 2026-08-23 |
 | 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | **Done** 2026-08-23 |
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
-| 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | Not started |
+| 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Built** 2026-08-23. Gates 2 and 3 wait on a key |
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | Not started |
 | — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 1, 2, 3, 5, 6, 9 on the deployed site | Not started |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | Not started |
@@ -189,6 +189,125 @@ clean.
 A high-effort code review of the tree found four defects, all of them older than
 this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
+
+---
+
+### 2026-08-23 — slice 5, edit and vary
+
+Issue [#5](https://github.com/panos-zamos/contact-sheet/issues/5). Every
+acceptance criterion that can be met without a key is met. **Gates 2 and 3 are
+not closed.** No Black Forest Labs key reached this machine, so no frame was
+generated and nothing that needs the vendor was seen. The three request bodies
+were read off the wire instead — see *Checked* below.
+
+The composer is back under the selected card, where the delivered design has it,
+and the sticky bar of slice 4 is gone.
+
+| File | What changed |
+|---|---|
+| `src/components/composer.tsx` | The parent, the two sibling actions, and one `send` for all three. The typed prompt is a prop now |
+| `src/components/browser.tsx` | The prompt state, the `role="group"` wrapper, the block inside the column list, and the focus and scroll effect |
+| `src/components/frame-tile.tsx` | `onSelect` says whether the selection came from a pointer |
+| `src/app/globals.css` | `.sel-block` loses `position: sticky`, `.sel-group` is added, and `.col-544 { padding-bottom: 0 }` is removed |
+
+#### The decisions worth reading
+
+1. **The typed prompt moved into the browser.** Under the card, the block sits
+   inside the column list and remounts every time the selection moves. State
+   held in the composer would therefore clear the field on every click, and
+   decision 2 of the issue exists because re-typing is the expensive thing.
+   Only the two actions that read the field clear it, so `Vary this` leaves the
+   typing alone. `sending` and `failure` stay in the composer, because each
+   describes one request and each should go when the selection moves.
+2. **One `role="group"`, not two.** The group holds the selected option and the
+   block, which is what keeps the form out of the option. The block carried a
+   `role="group"` of its own from slice 4 and lost it, because a group inside a
+   group inside a listbox owns no option and gives an auditor a shape to argue
+   with.
+3. **`Start a new frame` sits beside `Vary this`, under Generate.** It reads
+   the same field as Generate, so it belongs in the same block. It appears only
+   with a selection: on an empty sheet Generate already makes a root.
+4. **`Vary this` is not disabled while the selection is `Pending`.** The route
+   checks the selection's **parent**, and a frame with a parent can only exist
+   if that parent had an image when it was made. So a variation of an
+   unfinished frame raises no confusing error, and blocking it would make the
+   button flicker between states while the frame runs.
+
+#### What the work found
+
+**A click and a key press are not the same event, and the difference is
+`detail`.** Decision 3 sends the focus into the prompt field on a click, and
+decision 3 also says pointer only, because slice 9 makes the arrows walk the
+column and a focused text field would swallow them. A `div` fires no click for
+Enter or space, but assistive technology synthesises one, and that click carries
+a click count of 0. The tile reads `event.detail > 0` and reports it, so a
+synthesised click selects the frame and leaves the focus where it was. Measured:
+after four synthesised clicks the active element was still `BODY`.
+
+**The block wins the scroll, and the top of the tile pays for it.** The card and
+the block are brought into view in that order, so the block runs last and wins
+where the two disagree. Measured on an 876px viewport: the group is 799px in a
+709px scrollport, the block is fully visible and 468px of the 559px card is. That
+is placement note 4 of the issue, chosen and not inherited.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+104 cases, unchanged. `/` still prerenders as static.
+
+The behaviour was measured in Chrome against the dev server, on a nine-frame
+fixture tree of five generations that was inserted for the read and removed
+after it.
+
+1. **The three bodies were read off the wire.** Generate sent
+   `{ prompt: typed, parentId: the selection }`. `Start a new frame` sent
+   `{ prompt: typed }`. `Vary this` sent
+   `{ prompt: the frame's own, parentId: the frame's parent, upsample: true }`
+   and **no seed**. The frame under test had an `effective_prompt` that differed
+   from its `prompt`, and the body carried the `prompt`.
+2. **The typed prompt survives a change of selection.** Text was typed, another
+   frame was clicked, and the field still held it. The same click proved the
+   composer really does remount: a failure message raised before the click was
+   gone after it, which is the `useState` that would have cleared the field.
+3. **A click moves the focus into the field.** After a pointer click on a frame
+   the active element was `cs-prompt`.
+4. **The accessibility invariant holds.** On a page with a selection,
+   `[role=option] a, button, input, textarea, [tabindex]` counted **0**. Every
+   direct child of a listbox is an `option` or a `group`, every group under a
+   listbox holds an option, and no group is inside another group.
+5. **Gate 6 is not regressed.** A reload landed on the newest frame, which was
+   `Pending`, its clock read `18.1s` seeded from the server, and the clock and
+   the composer were both on screen.
+6. **`Vary this` on a root makes another root.** With a root selected the body
+   was `{ prompt, parentId: null, upsample: false }` and carried no seed, which
+   is the shape the route treats as no parent.
+7. **A parent message reaches the visitor unchanged.** A 409 carrying the
+   route's own sentence was drawn as "That frame has no image to edit." under
+   the label "Frame unusable". 404 and 410 take the same path — see the
+   `key-outcome` tests, which map all three to the `parent` kind.
+
+#### Not verified, and said plainly
+
+- **Gates 2 and 3 are open.** No edit and no variation reached the vendor. The
+  request bodies are right and the route is proven, but nobody has watched a
+  child appear in the newer column, and nobody has read two seeds off two
+  siblings. Both need a key.
+- The slice 4 anomaly is gone: Generate now sends the parent, so it makes a
+  child and no longer jumps the browser back to generation 0.
+
+#### Found beside the slice
+
+**The focus is lost after every Generate.** `disabled={sending}` on the field
+drops the focus when the request starts, and the composer then remounts under
+the new child, so the focus lands on the body. Decision 4 optimises for a
+change, then another change on the result — and that flow now costs one click
+for each turn. It is older than this slice and outside it. Slice 9 owns the
+focus pass.
+
+Wrapping only the selected option in a group makes the option set
+heterogeneous. Some assistive technology counts the group and reports
+"1 of 4" wrongly. **Slice 9 fixes it** with `aria-posinset` and `aria-setsize`
+on every option, which makes the count explicit and takes the guess away.
 
 ---
 

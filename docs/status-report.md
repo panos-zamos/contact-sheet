@@ -33,8 +33,11 @@ the key panel, not the column browser.
 
 That is not a defect. It is a deploy that has not been run. But it means every
 gate below that says *met* is met **on this machine**, and section 11 does not
-accept that. The deploy is scheduled for slice 9, which is where the Lighthouse
-gate needs it. **If the weekend runs out before slice 9, deploy anyway.**
+accept that. The deploy was scheduled for slice 9, which is where the Lighthouse
+gate needs it. **It has been moved to its own step, [#11](https://github.com/panos-zamos/contact-sheet/issues/11), between slices 6 and 7** —
+so five gates become true on the deployed site as soon as they exist, rather
+than waiting behind the second-to-last slice in the queue. Slice 9 still runs
+a second deploy of its own work, because gate 8 is measured on the live site.
 
 ---
 
@@ -122,12 +125,13 @@ worth saying plainly rather than presenting as one clean fix.
 
 ## 6. What is left
 
-Six slices. Five of the nine gates depend on them.
+Six slices and one deploy. Five of the nine gates depend on the slices, and the deploy is what makes five gates true where section 11 asks for them.
 
 | # | Slice | Closes | Weight |
 |---|---|---|---|
 | 5 | Edit and vary | Gates 2, 3 | The two gates that make it a tree rather than a list |
 | 6 | The held states | Gate 5 | Small. Four cards and their actions |
+| — | **Deploy the interface** ([#11](https://github.com/panos-zamos/contact-sheet/issues/11)) | 1, 2, 3, 5, 6, 9 **on the deployed site** | Moved out of slice 9 on Sunday. It builds nothing. It makes five gates true where section 11 asks for them |
 | 7 | The whole-tree minimap | — | **The designated cut.** Closes no gate |
 | 8 | Demo mode | Gate 7 | Needs a serving path that works with no session cookie |
 | 9 | Keyboard and accessibility | Gate 8 | **Do not cut.** A stated gate, and the deploy lives here |
@@ -139,8 +143,9 @@ Cut **slice 7** first — it closes no gate and its own issue says so. Then redu
 slice 8 rather than dropping it, because gate 7 is a gate and demo mode is how
 most visitors will ever see the product.
 
-**Do not cut slice 9**, and do not let the deploy slide with it. Two gates are
-already sitting locally with nothing but a deploy between them and being real.
+**Do not cut slice 9.** The deploy no longer rides on it, so the risk that
+sank with it is gone — but gate 8 is a stated gate and a reviewer at an image
+company will look at it.
 
 ---
 

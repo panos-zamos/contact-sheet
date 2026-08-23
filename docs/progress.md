@@ -22,11 +22,17 @@ what is left. Two other documents sit beside it and do not repeat it:
 
 ---
 
-## The ten slices
+## The ten slices and one checkpoint
 
 The interface is built as ten vertical slices, one issue each, in dependency
 order. The gate column names the acceptance test in `mvp.md` section 11 that the
 slice closes.
+
+**The deploy is its own step, between slices 6 and 7.** It was inside slice 9
+until 2026-08-23. It moved because two gates were sitting met-on-a-laptop with
+nothing but a deploy between them and being real, and slice 9 is second to last
+in the queue — a first deploy that went wrong there would have had nothing
+behind it.
 
 | # | Slice | Issue | Gate | State |
 |---|---|---|---|---|
@@ -36,6 +42,7 @@ slice closes.
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
 | 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | Not started |
 | 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | Not started |
+| — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 1, 2, 3, 5, 6, 9 on the deployed site | Not started |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | Not started |
 | 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | Not started |
 | 9 | The keyboard and accessibility pass | [#9](https://github.com/panos-zamos/contact-sheet/issues/9) | 8 | Not started |
@@ -403,8 +410,9 @@ log entry below.
 
 ### The rest
 
-1. **Six slices**, from edit and vary to the write-up. Five of the nine
-   section 11 gates depend on them.
+1. **Six slices and one deploy**, from edit and vary to the write-up. Five of
+   the nine section 11 gates depend on the slices, and four more gates only
+   become true where section 11 asks for them once the deploy runs.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
 3. **The shell holds no header and no chrome bar**, because the drawn 1440×900

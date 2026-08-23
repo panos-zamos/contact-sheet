@@ -70,7 +70,8 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | The stream loop and the tree read | `src/lib/use-frames.ts` | Built. One `EventSource` per unfinished frame |
 | The composer | `src/components/composer.tsx` | Built. Slice 5 gave it the parent and the two sibling actions. It sits under the selected card, in the same `role="listitem"` as the card |
 | `Vary this` and `Start a new frame` actions | `src/components/composer.tsx` | Built. Slice 5. Both sit beside Generate in the selected block. `Edit this` was dropped on 2026-08-23 — the composer already sits under the selection |
-| The held states — moderation, error, not found | — | Planned, slice 6. Every tile already carries `data-status` |
+| The held states — moderation, error, not found | `src/lib/frame-view.ts`, `src/components/browser.tsx`, `src/components/composer.tsx` | Built. Slice 6. The glyphs were already in the tile. `heldState` adds the words and the action, and `requestParent` sends the next request to the held frame's parent |
+| `Edit prompt`, `Try again` and `Run it again` actions | `src/components/composer.tsx` | Built. Slice 6. One button, which replaces `Vary this` while the selection is held. It is in the selected block and never on the card |
 | The whole-tree minimap | — | Planned, slice 7. `assign`, `mx` and `my` are ported and tested |
 | The details drawer — seed, cost, model, size, lineage, download | — | Planned, [#12](https://github.com/panos-zamos/contact-sheet/issues/12). No slice owned it. `Vary this` lives in it in the design, so slice 5 put that button in the selected block instead |
 | Deepen or branch, measured | — | Planned, [#13](https://github.com/panos-zamos/contact-sheet/issues/13). It tests the rule that the selection follows the new child |
@@ -110,7 +111,7 @@ afternoon, so the live URL still serves the `create-next-app` scaffold. Section
 | 2 | That visitor edits it and gets a child | **Met locally**, slice 5 on 2026-08-23. The root `n_WhJsl_8d`, "group of people looking at the big moon", got the child `n_I8bsxrEu`, "with flying aircraft over", at seed 3034057105. Two more frames deepen from that child. Waits on a deploy |
 | 3 | A second edit makes a sibling, and both survive | **Met locally**, slice 5 on 2026-08-23. One press of `Vary this` made `n_fq_xJV7m`, a second child of the **same root** with the **same prompt**, at seed 3767674380, 19 seconds after the first. Both are `Stored` and hold an image. Waits on a deploy |
 | 4 | Every image still loads thirty minutes later | **Met.** An image made live at 10:25 UTC served in full at 14:23 UTC, 3 hours 58 minutes later, against a vendor URL that dies in 10 minutes |
-| 5 | A moderated prompt gives a neutral card | The server stores the two moderation states apart. No card yet — slice 6 |
+| 5 | A moderated prompt gives a neutral card | **Met on this machine, against a fixture row**, slice 6 on 2026-08-23. Both moderation states draw a neutral card and a note with no blame, and `Edit prompt` brings the visitor's own words back to the field. **No live moderated generation exists.** No prompt has been sent that Black Forest Labs actually held, so the vendor half of the gate is untested. Waits on a deploy as well |
 | 6 | A page reload restores the tree | **Met locally**, slice 4 on 2026-08-23. Read off the screen at `1:39` and `4:29`. Waits on a deploy |
 | 7 | Demo mode works with no key | Not started — slice 8 |
 | 8 | Lighthouse accessibility 95, full keyboard operation | Not started — slice 9. The deploy moved ahead of it, to its own step between slices 6 and 7 |
@@ -120,9 +121,9 @@ afternoon, so the live URL still serves the `create-next-app` scaffold. Section
 
 ## Provenance
 
-These documents describe the working tree on 2026-08-23, after slice 5 and the
-follow-up that made every column a `list`. The reasoning behind every commit is
-in `.agents/trace/trace-1.jsonl`.
+These documents describe the working tree on 2026-08-23, after slice 6 and the
+held states. The reasoning behind every commit is in
+`.agents/trace/trace-1.jsonl`.
 
 ## How to run it
 

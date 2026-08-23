@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState, type FormEvent, type RefObject } from 'react';
+import { requestParent, type HeldState } from '@/lib/frame-view';
 import { generateOutcomeFor, generateUnreachable, type GenerateFailure } from '@/lib/key-outcome';
 import type { NodeRow } from '@/lib/node';
 
@@ -46,11 +47,17 @@ export interface ComposerProps {
   /** The frame the composer acts on. Null on an empty sheet, where Generate
    *  makes a root and the two sibling actions have no target. */
   selected?: NodeRow | null;
+  /** Set when the selection stopped and holds no image. It changes what
+   *  Generate targets and it replaces `Vary this` — see slice 6. Null on every
+   *  frame that is an image or is still working. */
+  held?: HeldState | null;
   /** Set on the field, so a click on a frame can move the focus into it. */
   fieldRef?: RefObject<HTMLInputElement | null>;
 }
 
-export function Composer({ prompt, onPrompt, onCreated, selected, fieldRef }: ComposerProps) {
+export function Composer({
+  prompt, onPrompt, onCreated, selected, held = null, fieldRef,
+}: ComposerProps) {
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<GenerateFailure | null>(null);
 
@@ -100,13 +107,19 @@ export function Composer({ prompt, onPrompt, onCreated, selected, fieldRef }: Co
 
   const typed = prompt.trim();
 
+  // The frame the request hangs from. It is the selection, except while the
+  // selection is held: a held frame holds no image, so the route would answer
+  // 409 for ever and every action on a held card would be a dead end. See
+  // `requestParent`.
+  const target = selected ? requestParent(selected, held) : null;
+
   const submit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (typed === '') return;
-      void send({ prompt: typed, parentId: selected?.id ?? null }, true);
+      void send({ prompt: typed, parentId: target }, true);
     },
-    [selected, send, typed],
+    [send, target, typed],
   );
 
   // Decision 2 of issue #5: this sends what is already typed rather than
@@ -120,6 +133,11 @@ export function Composer({ prompt, onPrompt, onCreated, selected, fieldRef }: Co
   // The parent of a variation is the selection's parent, not the selection.
   // That one difference makes a sibling instead of a child, and a variation of
   // a root makes another root.
+  //
+  // `Try again` and `Run it again` are the same request. A held frame carries
+  // its `prompt`, its `parent_id` and its `upsample`, and it holds no seed
+  // because the worker records one only from a result. So the body of a repeat
+  // is the body of a variation, to the byte, and one callback serves both.
   const vary = useCallback(() => {
     if (!selected) return;
     void send(
@@ -132,10 +150,26 @@ export function Composer({ prompt, onPrompt, onCreated, selected, fieldRef }: Co
     );
   }, [selected, send]);
 
+  // `Edit prompt`, the recovery for the two moderation states. It sends
+  // nothing: the same words would be held again, so the words are what has to
+  // change. The frame's own `prompt` comes back, never `effective_prompt`,
+  // because the visitor's words are the thing to recover.
+  //
+  // It overwrites what is typed. Slice 5 decision 2 protects a typed prompt
+  // from a change of selection, and this is not that — the visitor pressed a
+  // button that says what it does.
+  const recover = useCallback(() => {
+    if (!selected) return;
+    onPrompt(selected.prompt);
+    fieldRef?.current?.focus();
+  }, [fieldRef, onPrompt, selected]);
+
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
+      {/* The words follow the target and not the selection. A held frame with
+          no parent sends a root, so it asks for a frame and not a change. */}
       <label htmlFor="cs-prompt" className="font-mono text-[9px] tracking-[0.1em] text-faint uppercase">
-        {selected ? 'Describe the change' : 'Describe the frame'}
+        {target ? 'Describe the change' : 'Describe the frame'}
       </label>
 
       <div className="flex items-center gap-2.5">
@@ -146,7 +180,7 @@ export function Composer({ prompt, onPrompt, onCreated, selected, fieldRef }: Co
           type="text"
           autoComplete="off"
           placeholder={
-            selected
+            target
               ? 'make the coffee pot deep blue'
               : 'a red enamel coffee pot on a white windowsill'
           }
@@ -181,18 +215,22 @@ export function Composer({ prompt, onPrompt, onCreated, selected, fieldRef }: Co
             >
               Start a new frame
             </button>
+            {/* One button, three labels. A held frame has one way on and
+                `Vary this` is not it: a repeat of words the model held would
+                be held again, and there is nothing to vary in a frame that
+                made no image. The words are the drawn ones from issue #6. */}
             <button
               type="button"
-              onClick={vary}
+              onClick={held && !held.resend ? recover : vary}
               disabled={sending}
               className="flex-none rounded-[3px] border border-line2 px-3 py-2 text-xs text-dim hover:border-accent hover:text-accent disabled:opacity-60"
             >
-              Vary this
+              {held ? held.action : 'Vary this'}
             </button>
           </div>
           <p className="text-[10.5px] leading-relaxed text-faint">
-            Start a new frame sends the same words with no parent. Vary this
-            repeats this frame at a new seed.
+            Start a new frame sends the same words with no parent.{' '}
+            {held ? held.hint : 'Vary this repeats this frame at a new seed.'}
           </p>
         </>
       )}

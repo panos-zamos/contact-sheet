@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
 import { KeyPanel } from '@/components/key-panel';
-import { frameNumber } from '@/lib/frame-view';
+import { frameNumber, frameView, heldState } from '@/lib/frame-view';
 import { columns, editCount, tree } from '@/lib/miller';
 import { useFrames } from '@/lib/use-frames';
 import type { NodeRow } from '@/lib/node';
@@ -48,17 +48,45 @@ function SelectedBlock({
   blockRef: RefObject<HTMLDivElement | null>;
 }) {
   const rewritten = node.effective_prompt && node.effective_prompt !== node.prompt;
+
+  // Slice 6. A held frame explains itself here and never on the card. The card
+  // is a `role="button"`, so a button or a link inside it is the axe
+  // `nested-interactive` failure that gate 8 reads, and the drawn design puts
+  // the action inside the tile. The block under the card is where slice 5 put
+  // the actions, and the held action joins them there.
+  const view = frameView(node.status, !!node.image_id);
+  const held = heldState(view.kind);
+
   return (
     <div className="sel-block" ref={blockRef}>
       <div className="prompt-row">
         <p className="prompt">{node.effective_prompt ?? node.prompt}</p>
       </div>
       {rewritten && <p className="behind">You asked for: {node.prompt}</p>}
+
+      {/* A plain paragraph, never `role="alert"`. An assertive interruption is
+          the opposite of the neutral card that gate 5 asks for, and the state
+          is already in the accessible name of the card above. The detail is
+          the server's own sentence and it is shown for the two states that
+          have a mechanical cause, never for a moderation. */}
+      {held && (
+        <div className="held-note">
+          {/* The label and not the status column. A `Stored` row that lost its
+              image is the one case where the two differ. */}
+          <p className="held-state">{view.label}</p>
+          <p>{held.note}</p>
+          {held.resend && node.error_detail && (
+            <p className="held-detail">The server said: {node.error_detail}</p>
+          )}
+        </div>
+      )}
+
       <Composer
         prompt={prompt}
         onPrompt={onPrompt}
         onCreated={onCreated}
         selected={node}
+        held={held}
         fieldRef={fieldRef}
       />
     </div>

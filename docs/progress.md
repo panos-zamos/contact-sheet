@@ -1,8 +1,8 @@
 # Progress
 
 **Where the work stands: the server is complete and live, and the interface has
-started. Slices 1 to 5 of ten are done, and gates 1, 2, 3 and 6 are met on this
-machine.**
+started. Slices 1 to 6 of ten are done, and gates 1, 2, 3, 5 and 6 are met on
+this machine.**
 
 **Nothing built today is deployed.** Section 11 opens with "done means
 deployed", so a gate met on a laptop is not met. The last deploy ran on Saturday
@@ -14,8 +14,8 @@ what is left. Two other documents sit beside it and do not repeat it:
 
 - [README.md](README.md) holds the component inventory — every part, its file,
   and whether it is built, planned or undecided. It also holds the `mvp.md`
-  section 11 gate table. Six of the nine gates are met, and the other three wait
-  on the interface.
+  section 11 gate table. Seven of the nine gates are met, and the other two wait
+  on slices 8 and 9.
 - [status-report.md](status-report.md) is a dated snapshot from Saturday
   afternoon, written for a reader who wants the weekend in one read. It is not
   updated as the work moves.
@@ -41,7 +41,7 @@ behind it.
 | 3 | One frame, end to end | [#3](https://github.com/panos-zamos/contact-sheet/issues/3) | 1 | **Done** 2026-08-23 |
 | 4 | The column browser | [#4](https://github.com/panos-zamos/contact-sheet/issues/4) | 6 | **Done** 2026-08-23 |
 | 5 | Edit and vary | [#5](https://github.com/panos-zamos/contact-sheet/issues/5) | 2, 3 | **Done** 2026-08-23. Gates 2 and 3 are met on this machine |
-| 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | Not started |
+| 6 | The held states | [#6](https://github.com/panos-zamos/contact-sheet/issues/6) | 5 | **Done** 2026-08-23. Gate 5 is met against a fixture row, and no live moderated generation exists |
 | — | **Deploy the interface** | [#11](https://github.com/panos-zamos/contact-sheet/issues/11) | 1, 2, 3, 5, 6, 9 on the deployed site | Not started |
 | 7 | The whole-tree minimap | [#7](https://github.com/panos-zamos/contact-sheet/issues/7) | — | Not started |
 | 8 | Demo mode | [#8](https://github.com/panos-zamos/contact-sheet/issues/8) | 7 | Not started |
@@ -189,6 +189,126 @@ clean.
 A high-effort code review of the tree found four defects, all of them older than
 this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
+
+---
+
+### 2026-08-23 — slice 6, the held states
+
+Issue [#6](https://github.com/panos-zamos/contact-sheet/issues/6). Every
+acceptance criterion is met, and **gate 5 is met on this machine against a
+fixture row**. No prompt was sent that Black Forest Labs held, so the vendor
+half of the gate is untested — see *Not verified* below.
+
+The four glyphs were already in the tile from slice 3. What this slice adds is
+the words, the one action beside `Generate`, and the change to the composer that
+makes the action lead anywhere.
+
+| File | What changed |
+|---|---|
+| `src/lib/frame-view.ts` | `heldState` gives each held kind its action, its note and its hint. `requestParent` decides what a new request hangs from |
+| `src/components/composer.tsx` | The target of `Generate`, the third button that replaces `Vary this`, and `recover` for `Edit prompt` |
+| `src/components/browser.tsx` | The held note in the selected block, above the composer |
+| `src/app/globals.css` | `.held-note`, `.held-state` and `.held-detail` |
+| `tests/frame-view.test.ts` | Nine cases for `heldState` and `requestParent` |
+
+#### The decisions worth reading
+
+1. **A request made from a held frame goes to that frame's parent.** This is the
+   whole slice in one line. `POST /api/nodes` answers 409 for any parent that
+   holds no image, and a held frame never gets one, so `Edit prompt` would have
+   put the visitor's words in a field whose `Generate` button could never work.
+   The new frame arrives **beside** the held one and not under it, which is the
+   request the visitor meant: the same edit of the same image, in different
+   words. A held root has no parent, so it makes another root.
+2. **`Try again` and `Vary this` are one callback.** A held frame carries its
+   `prompt`, its `parent_id` and its `upsample`, and it holds no seed, because
+   the worker records a seed only from a result. So the body of a repeat is the
+   body of a variation, to the byte. `Run it again` is the same request under
+   the third word the issue draws.
+3. **The held action replaces `Vary this` rather than joining it.** Two buttons
+   that send identical bodies under different words is a worse interface than
+   one. There is nothing to vary in a frame that made no image, and a repeat of
+   words the model held would be held again — so a held frame has one way on.
+4. **`Edit prompt` overwrites what is typed.** Slice 5 decision 2 protects a
+   typed prompt from a **change of selection**, which is incidental. This is an
+   explicit press of a button that says what it does, so it fills the field with
+   the frame's own `prompt` and moves the focus there.
+5. **The action is in the block and never on the card.** The drawn file puts an
+   underlined `.ph-action` button inside the tile. The card is a `role="button"`
+   now, so a button inside it is the axe `nested-interactive` failure that gate
+   8 reads. The action sits beside `Generate` and `Start a new frame`, where
+   slice 5 put the other two. **This is the one deliberate departure from
+   `design/miller-columns.html`.**
+6. **The note is a plain paragraph, never `role="alert"`.** An assertive
+   interruption is the opposite of the neutral card gate 5 asks for, and the
+   state word is already in the accessible name of the card above.
+
+#### What the work found
+
+**`mvp.md` writes these events for a developer, and the card must not.** Section
+4.1 says the prompt was "refused" and the image "withheld". Those are accurate
+and they read as an accusation. The card says what happened instead — "The model
+held these words and made no image" — and a test now fails on `refuse`,
+`reject`, `withheld`, `fail` and `violate` in any note or hint, so the tone
+cannot drift back by accident.
+
+**A `Stored` row that lost its image gets the same way out as an `Error`.**
+`heldState` reads the drawn kind and not the status column, so that defect row
+is recoverable rather than a dead card. The words are chosen to be true of both:
+no image was stored, whatever the status says.
+
+#### Checked
+
+`npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run build` all pass —
+113 cases, up from 104. `/` still prerenders as static.
+
+The behaviour was measured in Chrome against the dev server, on nine fixture
+rows that were inserted for the read and removed after it. **Nothing was sent to
+Black Forest Labs.** The dev server still held a key in memory, so `fetch` was
+stubbed in the page and every `POST /api/nodes` was read off the stub.
+
+1. **All four states render at every tier.** One chain of five frames carried
+   the four held frames as children of its root. Selecting each frame of the
+   chain in turn drew that one column at 544px, 272px, 136px and 68px. At 68px
+   the state word leaves the screen and the glyph and the frame number stay,
+   which is `design/handoff.md` section 7 fix 3.
+2. **The two moderation states differ in shape only.** Both glyphs compute to
+   the same colour, `rgb(160, 152, 144)`. `Request Moderated` is
+   `fill="none"` with a stroked bar and `Content Moderated` is
+   `fill="currentColor"` with a bar in the panel colour. The accessible names
+   carry the state word at every tier.
+3. **The three actions send the right bodies.** `Edit prompt` sent nothing and
+   filled the field with the frame's own prompt, and the active element became
+   `cs-prompt`. `Generate` then sent `parentId` of the **parent**, not of the
+   moderated frame. `Try again` sent
+   `{ prompt, parentId: the parent, upsample: true }` and **no seed**.
+   `Run it again` sent the same shape.
+4. **The 409 that decision 1 exists for was measured.** A real
+   `POST /api/nodes` with the held frame as the parent answered **409, "That
+   frame has no image to edit."** and created no row. The route checks the
+   parent before the insert, so the proof cost nothing.
+5. **axe-core 4.13.0 is clean.** With a held frame selected, the violations are
+   `color-contrast` on 9 nodes and `page-has-heading-one` on 1 — the two that
+   were there before. Every contrast node is the one pre-existing foreground
+   `#6b645c`, and none is a new element. `nested-interactive` counted **0**, and
+   every child of a `role="list"` is a `role="listitem"`.
+
+#### Not verified, and said plainly
+
+- **No live moderated generation exists.** The four held rows were written by
+  hand. The drawing does not care how a row arrived, and `worker.test.ts`
+  already covers the poller writing those statuses, so the card is proved. What
+  no fixture can witness is Black Forest Labs answering `Request Moderated` for
+  a real prompt. **One live moderated generation closes the rest of gate 5.**
+- Gate 5, like gates 1, 2, 3 and 6, is met on a laptop and waits on the deploy.
+
+#### Found beside the slice, and left alone
+
+**`Generate` on a `Pending` frame answers 409 as well.** The route checks the
+parent's image, and a frame that is still working has none. It is older than
+this slice, it corrects itself the moment the frame stores, and it is not a dead
+end. `requestParent` deliberately does not step over it: a `Pending` frame will
+become a parent, and a held one never will.
 
 ---
 
@@ -625,9 +745,10 @@ log entry below.
 
 ### The rest
 
-1. **Six slices and one deploy**, from edit and vary to the write-up. Five of
-   the nine section 11 gates depend on the slices, and four more gates only
-   become true where section 11 asks for them once the deploy runs.
+1. **Four slices and one deploy**, from the minimap to the write-up. Two of the
+   nine section 11 gates depend on the slices — demo mode and the Lighthouse
+   pass — and five more are met on this machine and stay met-on-a-laptop until
+   the deploy runs.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
 3. **The shell holds no header and no chrome bar**, because the drawn 1440×900

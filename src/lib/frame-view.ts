@@ -56,6 +56,96 @@ export function frameView(status: NodeStatus, hasImage: boolean): FrameView {
 }
 
 /**
+ * A frame that stopped and holds no image, and the one action that moves the
+ * visitor on from it. Issue #6 gives the four states and the three action
+ * words, and the words here are the drawn ones.
+ *
+ * The tone is `mvp.md` section 4.1 and gate 5. The two moderation states are
+ * ordinary events and not errors, so the note says what happened and nothing
+ * about who is at fault. `mvp.md` writes the same events for a developer —
+ * "refused", "withheld" — and those words do not go on the card.
+ */
+export interface HeldState {
+  /** The label on the button. */
+  action: 'Edit prompt' | 'Try again' | 'Run it again';
+  /**
+   * True when the action sends the same request again. False when it returns
+   * the visitor's own words to the field, which is the moderation recovery:
+   * the same words would be held again.
+   */
+  resend: boolean;
+  /** What happened, said as information. */
+  note: string;
+  /** What the action does, so that a new card is no surprise. */
+  hint: string;
+}
+
+/** The two moderation states recover the words. The other two repeat the run. */
+const EDIT_HINT = 'Your words come back to the field. Change them and send them again.';
+const AGAIN_HINT = 'The same words go to the model again, as a new frame beside this one.';
+
+/**
+ * The held state of a frame, or null while the frame is an image or is still
+ * working.
+ *
+ * It reads the kind and not the status, so the `Stored` row that holds no
+ * image gets the `Error` recovery as well. That row is a defect and the visitor
+ * still needs a way out of it, so the words are true for both — no image was
+ * stored, whatever the status column says.
+ */
+export function heldState(kind: FrameKind): HeldState | null {
+  switch (kind) {
+    case 'moderated-request':
+      return {
+        action: 'Edit prompt',
+        resend: false,
+        note: 'The model held these words and made no image.',
+        hint: EDIT_HINT,
+      };
+    case 'moderated-content':
+      return {
+        action: 'Edit prompt',
+        resend: false,
+        note: 'The model made an image from these words and then held it.',
+        hint: EDIT_HINT,
+      };
+    case 'error':
+      return {
+        action: 'Try again',
+        resend: true,
+        note: 'No image was stored for this frame.',
+        hint: AGAIN_HINT,
+      };
+    case 'not-found':
+      return {
+        action: 'Run it again',
+        resend: true,
+        note: 'The model no longer holds this task. A task stays for a short time only.',
+        hint: AGAIN_HINT,
+      };
+    default:
+      return null;
+  }
+}
+
+/**
+ * The frame a new request hangs from.
+ *
+ * `POST /api/nodes` answers 409 for a parent that holds no image, and a held
+ * frame never gets one. So a request made while a held frame is selected goes
+ * to that frame's parent instead, and the new frame arrives beside the held one
+ * rather than under it. That is the request the visitor meant: the same edit of
+ * the same image, in different words. A held root has no parent, and the
+ * request becomes another root.
+ */
+export function requestParent(
+  node: { id: string; parent_id: string | null },
+  held: HeldState | null,
+): string | null {
+  return held ? node.parent_id : node.id;
+}
+
+/**
  * The number on the frame. It counts the sheet, not the database, so the first
  * frame a visitor makes is 001. `GET /api/nodes` returns creation order, which
  * makes the index the number.

@@ -397,6 +397,45 @@
     letter-spacing: 0.06em;
   }
 
+  /*
+    A held frame says what happened, in the block under the card.
+
+    The rule is the edge and the words, never a colour of its own. The drawn
+    file gives the two moderation states an outlined square and a filled
+    square, so the shape already tells them apart on the tile, and a red block
+    here would make an ordinary event read as a fault. mvp.md section 11 gate 5
+    asks for a neutral card, and the accent is kept for the actions.
+  */
+  .held-note {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 5px;
+    padding-left: 12px;
+    border-left: 2px solid var(--line2);
+  }
+  .held-note p {
+    margin: 0;
+    color: var(--dim);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .held-note .held-state {
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  /* The server's own sentence. It is evidence and not a headline, so it is
+     smaller than the note it sits under. */
+  .held-note .held-detail {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
   /* The held fifth slot. The words matter: the slot is not broken, it is
      waiting. */
   .held {

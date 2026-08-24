@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type RefObject } from 'react';
+import { ThemeSwitch } from '@/components/theme-switch';
 import { DEMO_CREDITS } from '@/lib/demo-tree';
 import { KEY_PAGE, type Accepted, type Departure } from '@/lib/handoff';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
@@ -29,6 +30,12 @@ import type { KeyLapse } from '@/lib/key-lapse';
 
   The three draw one line of 24px inside 12px of padding, so the band is the
   48px it already was with a key held, whatever the state.
+
+  The palette switch joins the line in all three states, issue #26. It is the
+  last item and it is never pushed to the right end: `.build-badge` is fixed in
+  that corner at z-index 2 and would paint over it. It costs the band nothing —
+  measured in Chrome at 1920, 1440, 1280 and 390, in every state, against the
+  same build without it.
 
   The row decides nothing. `hasKey`, the lapse note and demo mode are all
   derived in the browser, from the one read of `GET /api/nodes`, and arrive here
@@ -116,6 +123,7 @@ export function KeyRow({ held, lapse, demoFrames, accepted, onLeave, linkRef }: 
             </p>
           )}
           {way('replace', 'Use a different key')}
+          <ThemeSwitch />
         </div>
       </div>
     );
@@ -131,6 +139,7 @@ export function KeyRow({ held, lapse, demoFrames, accepted, onLeave, linkRef }: 
               note, beside the field that acts on it. */}
           <p className="min-w-0 text-xs text-text">{lapse.hint}</p>
           {way('lapse', 'Add a key')}
+          <ThemeSwitch />
         </div>
       </div>
     );
@@ -161,6 +170,7 @@ export function KeyRow({ held, lapse, demoFrames, accepted, onLeave, linkRef }: 
           more
         </button>
         {way('demo', 'Add a key')}
+        <ThemeSwitch />
       </div>
       {/* `hidden` and not a branch. The block the control names has to exist
           for the name to be valid, and a hidden element is out of the

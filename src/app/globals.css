@@ -7,22 +7,39 @@
   comes from design/build.py plus two tokens that needed names: the Stored check
   mark and the dim minimap dots.
 
-  The theme answers to the data-theme attribute on <html>, never to
-  prefers-color-scheme. Only the dark screens are drawn and checked, so the
-  browser must not choose the light palette on its own. See design/handoff.md
-  section 4.1 and section 7 fix 4.
+  BOTH PALETTES ARE DRAWN NOW, ISSUE #26
+
+  Every value is named once, in the block below, and each contrast note stays
+  beside the value it measures. Three arms then map the names onto the tokens
+  the components read, and an arm carries mappings only. No hex is written
+  twice in this file.
+
+    :root                                        the dark palette
+    prefers-color-scheme: light, no attribute    the light palette
+    [data-theme="light"]                         the light palette
+
+  The middle arm is what makes the first paint correct. A visitor who never
+  presses the switch reads their own system palette out of this stylesheet, and
+  no script runs before that paint. Only an explicit choice needs the script in
+  src/lib/theme.ts, and only that visitor carries the attribute.
+
+  The `:not([data-theme="dark"])` holds a choice above the system: a visitor on
+  a light system who asked for dark carries the attribute, and the media arm
+  must not answer over them.
+
+  This replaces the rule of design/handoff.md section 4.1 and section 7 fix 4,
+  which held the attribute to dark because only the dark screens were drawn.
 */
 
 :root {
-  color-scheme: dark;
-
-  --ground: #0c0b09;
-  --panel: #100e0d;
-  --raised: #191614;
-  --line: #2b2724;
-  --line2: #3a3531;
-  --text: #f0ece4;
-  --dim: #a09890;
+  /* The dark values. */
+  --dark-ground: #0c0b09;
+  --dark-panel: #100e0d;
+  --dark-raised: #191614;
+  --dark-line: #2b2724;
+  --dark-line2: #3a3531;
+  --dark-text: #f0ece4;
+  --dark-dim: #a09890;
   /* Raised from #6b645c on 2026-08-23. The old value is 3.37:1 on --ground and
      3.30:1 on --panel, and small text needs 4.5:1, so one token carried every
      colour-contrast node that axe reported. This one keeps the channel steps of
@@ -30,37 +47,110 @@
      grounds: 5.19 on --ground, 5.08 on --panel, 4.75 on --raised and 4.99 on
      --on-accent. The ladder --text > --dim > --faint survives at 16.70 > 6.92 >
      5.19. See the slice 9 section of docs/progress.md. */
-  --faint: #89827a;
-  --accent: #e8913a;
-  --on-accent: #14100c;
-  --check-stored: #7aa25e; /* the Stored check mark */
-  --dot-dim: #4b443e; /* dim minimap dots and edges */
-  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+  --dark-faint: #89827a;
+  --dark-accent: #e8913a;
+  --dark-on-accent: #14100c;
+  --dark-check-stored: #7aa25e; /* the Stored check mark */
+  --dark-dot-dim: #4b443e; /* dim minimap dots and edges */
+  --dark-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  /* The light values. */
+  --light-ground: #f7f4ee;
+  --light-panel: #f0ece4;
+  --light-raised: #ffffff;
+  --light-line: #ddd6ca;
+  --light-line2: #c6bcac;
+  --light-text: #1c1916;
+  --light-dim: #5f584f;
+  /* #8b8378 was the same defect the other way round: 3.41:1 on the light
+     --ground and 3.17:1 on the light --panel. A light ground needs a DARKER
+     foreground, so this value goes down where the dark one went up. It reads
+     5.07, 4.73 and 5.57 on the three light grounds, and it stays lighter than
+     --dim, which keeps the ladder. */
+  --light-faint: #6f675c;
+  /* 4.91 on --ground and 4.58 on --panel. Both clear the 4.5:1 that small text
+     needs, and neither one has room to spare. A later change to this value has
+     to be measured on both grounds. */
+  --light-accent: #a4551a;
+  --light-on-accent: #ffffff;
+  /* 4.60 on --ground, which is the only ground it is drawn on: the check mark
+     of a Stored frame, in the meta line under a tile, and the key label in the
+     band above the columns. It reads 4.29 on --panel, so a component that puts
+     this colour on --panel has to raise the value first. */
+  --light-check-stored: #4c7a3d;
+  --light-dot-dim: #a9a094;
+  --light-shadow: 0 1px 2px rgba(28, 25, 22, 0.06);
 }
 
-/* Drawn nowhere yet. The values are held so that light mode is a value swap
-   later, not a redesign. */
-[data-theme="light"] {
+/* Arm 1. The dark palette, which is what this app draws unless a system
+   preference or a stored choice says otherwise. */
+:root {
+  color-scheme: dark;
+
+  --ground: var(--dark-ground);
+  --panel: var(--dark-panel);
+  --raised: var(--dark-raised);
+  --line: var(--dark-line);
+  --line2: var(--dark-line2);
+  --text: var(--dark-text);
+  --dim: var(--dark-dim);
+  --faint: var(--dark-faint);
+  --accent: var(--dark-accent);
+  --on-accent: var(--dark-on-accent);
+  --check-stored: var(--dark-check-stored);
+  --dot-dim: var(--dark-dot-dim);
+  --shadow: var(--dark-shadow);
+  /* Which glyph the palette switch draws. It travels with the colours, in all
+     three arms, so the glyph can never disagree with the ground under it. See
+     .theme-switch in the components layer. */
+  --glyph-moon: block;
+  --glyph-sun: none;
+}
+
+/* Arm 2. A light system, and no choice on record. This arm is the whole of the
+   no-flash answer: it needs no script, so nothing can run late. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+
+    --ground: var(--light-ground);
+    --panel: var(--light-panel);
+    --raised: var(--light-raised);
+    --line: var(--light-line);
+    --line2: var(--light-line2);
+    --text: var(--light-text);
+    --dim: var(--light-dim);
+    --faint: var(--light-faint);
+    --accent: var(--light-accent);
+    --on-accent: var(--light-on-accent);
+    --check-stored: var(--light-check-stored);
+    --dot-dim: var(--light-dot-dim);
+    --shadow: var(--light-shadow);
+    --glyph-moon: none;
+    --glyph-sun: block;
+  }
+}
+
+/* Arm 3. The visitor pressed the switch and asked for light. The attribute
+   arrives from src/lib/theme.ts, before the body parses. */
+:root[data-theme="light"] {
   color-scheme: light;
 
-  --ground: #f7f4ee;
-  --panel: #f0ece4;
-  --raised: #ffffff;
-  --line: #ddd6ca;
-  --line2: #c6bcac;
-  --text: #1c1916;
-  --dim: #5f584f;
-  /* The light palette is not drawn yet, and #8b8378 was the same defect the
-     other way round: 3.41:1 on the light --ground and 3.17:1 on the light
-     --panel. A light ground needs a DARKER foreground, so this value goes down
-     where the dark one went up. It reads 5.07, 4.73 and 5.57 on the three light
-     grounds, and it stays lighter than --dim, which keeps the ladder. */
-  --faint: #6f675c;
-  --accent: #a4551a;
-  --on-accent: #ffffff;
-  --check-stored: #4c7a3d;
-  --dot-dim: #a9a094;
-  --shadow: 0 1px 2px rgba(28, 25, 22, 0.06);
+  --ground: var(--light-ground);
+  --panel: var(--light-panel);
+  --raised: var(--light-raised);
+  --line: var(--light-line);
+  --line2: var(--light-line2);
+  --text: var(--light-text);
+  --dim: var(--light-dim);
+  --faint: var(--light-faint);
+  --accent: var(--light-accent);
+  --on-accent: var(--light-on-accent);
+  --check-stored: var(--light-check-stored);
+  --dot-dim: var(--light-dot-dim);
+  --shadow: var(--light-shadow);
+  --glyph-moon: none;
+  --glyph-sun: block;
 }
 
 /*
@@ -724,6 +814,66 @@
   .row-more:hover {
     border-color: var(--accent);
     color: var(--accent);
+  }
+  /*
+    The palette switch, issue #26.
+
+    It rides in the row that already exists, so the columns keep the 90.5px of
+    first-tile offset that issue #23 won. Measured in Chrome on 2026-08-24 at
+    1920x932, 1440x800, 1280 and 390, in all four states of the row: the band
+    does not grow by a pixel.
+
+    It is the last thing in the row and it is not pushed to the right end.
+    `.build-badge` is fixed in that corner at z-index 2, so a control under it
+    would be painted over.
+
+    24px, because Lighthouse reads WCAG 2.5.8 through the axe `target-size`
+    rule at weight 7. See the note on `.to-newest` for what a 13.5px control
+    scored on the deployed audit.
+  */
+  .theme-switch {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line2);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .theme-switch:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  /* The same ring as every other control in this row, 2px at 2px offset. The
+     band keeps 12px above and below the line, and the ring needs 4px. */
+  .theme-switch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .theme-switch svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* Which glyph is drawn. Both are in the markup and the palette arms at the
+     head of this file choose between them, so the glyph follows the same three
+     way rule as the colours. A rule keyed on the attribute alone would leave a
+     visitor on a light system, who carries no attribute, with the wrong glyph.
+     The selector is two classes deep because `.theme-switch svg` above would
+     otherwise win on specificity. */
+  .theme-switch .theme-moon {
+    display: var(--glyph-moon);
+  }
+  .theme-switch .theme-sun {
+    display: var(--glyph-sun);
   }
   /*
     What the row has no line for. It is closed on the first paint, so the band

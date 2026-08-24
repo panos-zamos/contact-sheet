@@ -66,7 +66,8 @@ describe how a thing works. They do not repeat whether it exists. Three buckets:
 | Part | File | Status |
 |---|---|---|
 | Elapsed-time counter (`useElapsed`) | `src/lib/elapsed.ts` | Built and wired. The clock is anchored from the server, never from the browser |
-| App shell, palette tokens and fonts | `src/app/layout.tsx`, `src/app/globals.css` | Built. Slice 1. Dark only, and the light values are held |
+| App shell, palette tokens and fonts | `src/app/layout.tsx`, `src/app/globals.css` | Built. Slice 1 drew the tokens, and [#26](https://github.com/panos-zamos/contact-sheet/issues/26) ships both palettes on 2026-08-24. Every value is named once and three arms map them |
+| The dark and light theme, and the switch | `src/lib/theme.ts`, `src/components/theme-switch.tsx` | Built. [#26](https://github.com/panos-zamos/contact-sheet/issues/26). The stylesheet answers the system preference and one inline script applies a stored choice, so neither page can flash |
 | Key entry and credit balance | `src/app/key/page.tsx`, `src/components/key-form.tsx`, `src/lib/key-outcome.ts` | Built. Slice 2 drew the panel in the band above the columns, and [#23](https://github.com/panos-zamos/contact-sheet/issues/23) moved the form to a page of its own on 2026-08-24 |
 | The row above the columns — the key state, and the way to the key page | `src/components/key-row.tsx`, `src/lib/key-lapse.ts` | Built. [#23](https://github.com/panos-zamos/contact-sheet/issues/23). One line at one height in three states, so the first tile starts 90.5px down and not 320.5px |
 | What survives the trip to the key page | `src/lib/handoff.ts` | Built. [#23](https://github.com/panos-zamos/contact-sheet/issues/23). The drafts and the outcome travel in `sessionStorage`. The key never does |

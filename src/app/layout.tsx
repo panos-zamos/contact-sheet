@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import { buildIdentity, buildLabel } from "@/lib/build-id";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Archivo is a variable font, so one file carries the 400, 500, 600 and 700 the
@@ -52,14 +53,45 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  // data-theme carries the palette. Only dark is drawn, so it is fixed here.
-  // See design/handoff.md section 4.1.
+  /*
+    No data-theme here, issue #26.
+
+    The attribute used to be fixed at `dark`, because only the dark screens were
+    drawn. Both palettes are drawn now, and the attribute has to be absent for
+    the visitor who never presses the switch: globals.css picks the palette from
+    `prefers-color-scheme` for a root that carries no attribute, and an
+    attribute written here would answer over every system preference.
+
+    There is no `suppressHydrationWarning` here, and that was measured and not
+    assumed. The script below sets the attribute before React hydrates, so the
+    DOM carries a value the server never rendered. React 19.2 keeps the value
+    and says nothing — checked in a development build on 2026-08-24, with a
+    stored palette against the opposite system preference, with the prop and
+    without it. Neither run wrote a word to the console.
+  */
   return (
     <html
       lang="en"
-      data-theme="dark"
       className={`${archivo.variable} ${plexMono.variable} h-full antialiased`}
     >
+      <head>
+        {/*
+          The stored palette, applied before the first paint.
+
+          Both pages prerender as static, so the HTML is the same for everybody
+          and nothing on the server can know what this visitor chose. The
+          stylesheet answers for the visitor who chose nothing — see the three
+          arms at the head of globals.css — and this script answers for the one
+          who did.
+
+          It must stay a plain synchronous script in the head. `async`, `defer`
+          and `type="module"` all move it after the first paint, which is the
+          flash this issue exists to remove. The source is one line in
+          src/lib/theme.ts, so the key, the attribute and the two palette names
+          come from the same constants the switch reads.
+        */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-ground font-sans text-text">
         {children}
         {/* The badge is the last thing in the body, so a screen reader reaches

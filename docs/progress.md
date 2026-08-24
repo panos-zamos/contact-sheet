@@ -323,6 +323,117 @@ The `/demo` route half of the issue waits. Panos deferred it on 2026-08-24.
 
 ---
 
+### 2026-08-24 — a dark and a light theme, and the switch between them
+
+Issue [#26](https://github.com/panos-zamos/contact-sheet/issues/26). The light
+palette has been in `src/app/globals.css` since slice 1, and slice 9 fixed its
+contrast beside the dark one. Nothing selected it. This slice ships it.
+
+**The stylesheet carries the default and the script carries the override.** That
+one sentence is the whole of the no-flash answer.
+
+| Arm | Selector | Palette |
+|---|---|---|
+| 1 | `:root` | dark |
+| 2 | `@media (prefers-color-scheme: light)` on `:root:not([data-theme="dark"])` | light |
+| 3 | `:root[data-theme="light"]` | light |
+
+A visitor who never presses the switch matches arm 1 or arm 2, and no script
+runs before their first paint. Nothing can flash, by construction. Only a
+visitor who pressed the switch carries the attribute, and one line of JavaScript
+puts it there. `src/app/layout.tsx` no longer writes `data-theme="dark"` on
+`<html>` — the attribute has to be absent, or arm 2 never fires.
+
+**The no-flash claim is proved in the built HTML and not in a screenshot.** A
+settled screenshot says nothing about the first paint. `.next/server/app/`
+carries this, byte for byte, in `index.html` and in `key.html`:
+
+```html
+<script>try{var t=localStorage.getItem("cs.theme.v1");if(["light","dark"].indexOf(t)>-1)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+```
+
+No `async`, no `defer` and no `type="module"`. In `index.html` the stylesheet
+link is at byte 642, this script at byte 1668 and `<body>` at byte 1909. The
+script therefore runs after the stylesheet and before any element that paints.
+
+**No hex is written twice.** Every value is named once, as `--dark-*` or
+`--light-*`, and each contrast note stays beside the value it measures. The
+three arms carry mappings only, and `color-scheme` follows the same three way
+rule, so a system-light visitor gets light scrollbars and a light key field.
+
+#### Two claims in the brief that the measurement did not support
+
+1. **The light `--check-stored` was said to fail at 4.29 on `--panel`.** The
+   arithmetic is right and the pair is not drawn. Chrome reports both uses of
+   the token on `--ground` at 4.60: the check mark of a Stored frame in the meta
+   line, and the key label in the band. The token is unchanged, and the note now
+   sits beside the value.
+2. **`suppressHydrationWarning` was expected on `<html>`.** The script sets an
+   attribute the server never rendered, which is a mismatch. React 19.2 keeps
+   the value and says nothing. Measured in a development build with a stored
+   palette against the opposite system preference, with the prop and without it.
+   Neither run wrote a word to the console, so the prop is not there.
+
+#### The control
+
+The switch rides in the row above the columns, `src/components/key-row.tsx`, in
+all three states of that row. It is 24px, which is the target WCAG 2.5.8 asks
+for, and it carries the same 2px accent ring at 2px offset as every other
+control in the line.
+
+It is the last item in the row and it is not pushed to the right end.
+`.build-badge` is fixed in that corner at `z-index: 2` and would paint over it.
+
+The name never changes. The button is a toggle called `Dark theme` and
+`aria-pressed` carries the state, so nothing about the drawn text differs
+between the server and the browser. Both glyphs sit in the markup and the
+palette arms choose between them, which is why a visitor on a light system —
+who carries no attribute at all — still sees the sun.
+
+`src/lib/theme.ts` holds every rule and imports nothing. The inline script is
+built from the same constants, so the key name, the attribute and the two
+palette names cannot drift. 17 cases in `tests/theme.test.ts`, and five of them
+run the inline script itself under `node:vm`.
+
+#### What was measured
+
+- **The band did not move.** First-tile offset at 1920×932, 1440×800, 1280 and
+  390 wide, in four states of the row — demo, demo with `more` open, lapsed and
+  key held. Every one of the sixteen numbers is the number the same build gives
+  without the switch: 90.5px at the three desktop widths, 144px at 390, and
+  178.5px and 286px with the disclosure open. **One number in the record is out
+  by a pixel.** Issue #23 wrote the 390px band as 102.5px. Both builds measure
+  it at 101.5px, before the switch and after it, so 101.5px is the reading.
+- **One more tab stop in the band.** Demo gives three — `more`, `Add a key` and
+  the switch — where it gave two, and the lapsed and held rows give two where
+  they gave one. Nine Tab presses reach the switch from the top of the demo
+  page.
+- **axe-core 4.13.0**: zero violations in ten runs — `/` in four row states and
+  `/key`, each one in both palettes. `target-size` was also run on its own and
+  reports 14 passes and no violation.
+- **Lighthouse 13.4.1**: accessibility 100 on `/` and on `/key`, in light and in
+  dark, with `target-size` at 1 and `color-contrast` at 1. The one red is still
+  the `label-content-name-mismatch` of the frame cards, at weight 0.
+- **The ring is painted, not assumed.** Nine Tab presses reach the switch,
+  `:focus-visible` matches, and a 40×40 clip holds 0 accent pixels before the
+  focus and 195 after it in dark, 196 in light. No ancestor of the control
+  clips.
+- **The choice survives a reload**, in both directions, and a new tab of the
+  same browser draws it on `/key` as well. A browser that throws when a script
+  touches `localStorage` still draws the page, still lets the switch be pressed,
+  and forgets the choice at the next load.
+- `npm run lint`, `npx tsc --noEmit`, `npm test` (223 cases, 17 of them new) and
+  `npm run build`, all clean. `/` and `/key` are still `○ Static`.
+
+#### What this slice does not do
+
+There is no third state. A visitor who presses once is pinned to their choice
+until they press again, and nothing takes them back to "follow the system". The
+switch is also on `/` alone. `/key` draws the chosen palette and carries no
+control of its own, because the row that holds the switch belongs to the sheet.
+
+---
+
 ### 2026-08-24 — four issues from the tracker, and the deploy that proves them
 
 The first work after the ten slices. Panos set the order: the deploy and the

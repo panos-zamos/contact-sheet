@@ -7,7 +7,7 @@ the deployed site is the code.**
 **Section 11 opens with "done means deployed", so a gate met on a laptop is not
 met.** The interface first went live on 2026-08-23 at 16:36 UTC, from commit
 `4cef6b6`, and further deploys followed as the last slices landed. The image that
-answers today is built from `43d3648`, and the page states that commit in the top
+answers today is built from `68798f0`, and the page states that commit in the top
 corner and in a `build` meta tag.
 
 This is the running record. It carries what was built, what the work found, and
@@ -192,6 +192,93 @@ clean.
 A high-effort code review of the tree found four defects, all of them older than
 this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 *What is left*.
+
+---
+
+### 2026-08-24 — four issues from the tracker, and the deploy that proves them
+
+The first work after the ten slices. Panos set the order: the deploy and the
+small interface items first, and the demo wording as the one that matters,
+because it is the first impression.
+
+**Gate 8 says where the keyboard walk happened.** Panos confirmed that he drove
+the arrow keys, Tab, Space and Escape on the deployed site. The two gate rows
+had said only that he reported the keys work, because the message before it
+could read as an intention. `f8a7782`.
+
+#### [#17] The server forgets the key on every restart and says nothing
+
+`src/lib/session.ts` holds every visitor key in the memory of the process, which
+section 6 of `mvp.md` requires. So a restart drops the key while the cookie and
+the frames stay, and the visitor meets a panel that asks for a key in the words
+of a first visit. **The design is right and the silence is the defect.**
+
+`src/lib/key-lapse.ts` answers the words or null from three facts the browser
+already holds — `read === 'ready' && !hasKey && frames > 0`. `KeyPanel` takes
+them as a prop and never as a phase, because the phase is read once at mount and
+a phase would stand for the life of the page. The note counts the visitor's own
+frames, so demo mode and a first visit are excluded by construction and no
+second guard is needed. Watched on screen in all three states against a scratch
+database. `82e0044`, and `c89dada` gave the note the quiet rule after Panos
+chose it: the accent means act here, and the rejection under the field is the
+block that asks for a new answer.
+
+#### [#28] The health check cannot tell you what is running
+
+`GET /api/health` answered `{"ok":true}` and never said which build sent it, so
+the deploy script could report a good deploy while the droplet served the
+previous image. The route now answers the build identity, on the 503 path as
+well. `scripts/verify-build.sh` reads the `build` field from the public URL and
+compares it with the `NEXT_PUBLIC_BUILD_ID` of the image that ships.
+
+Two details carry the value. **The expected build comes from `docker image
+inspect` and never from `HEAD`** — with `--no-build` the image was made from an
+older commit, so a check against `HEAD` would fail a correct deploy and replace
+a false success with a false alarm. **An empty expected id exits 2, not 1**,
+because an empty string compared with an empty answer matches and proves
+nothing. `969125e`.
+
+#### [#21] Quick navigation to the newest generation
+
+`End` on a card, and a `newest` button in the head of the selected column.
+`src/lib/quick-nav.ts` holds the rule, and one predicate serves both, so the
+shut button and the refusing key can never disagree. The control rides in a row
+that already exists and the band above the columns pays for it, so the tree
+keeps its height — a constraint that came from [#23], where the band already
+takes a third of the first screen.
+
+Two defects came out of this one.
+
+1. **A 13.5px button scores Lighthouse 96, not 100.** WCAG 2.5.8 asks for a 24px
+   target, and the spacing exception cannot save a control under a sticky head
+   because a tile scrolls beneath it. The head band is 24px for that reason.
+   **The default axe run never sees this rule. Only Lighthouse does.**
+2. **The focus ring was clipped along its top edge**, found in review. `.col-head`
+   carries `overflow: hidden` for its ellipsis, and that clips the outline of a
+   descendant. `align-items: center` seated a 24px button in a 24px line box
+   flush on the head's top edge, leaving **0px of the 4px** the ring needs. The
+   same class of defect as the slice 4 scrollport clip. Fixed with `padding: 4px 0`
+   on `.col-head`, paid back out of `.col`, so the band and every tile stay put.
+
+**Why it was missed the first time is worth keeping.** `:focus-visible` does not
+match on programmatic focus in Chrome, so a forced-focus screenshot draws no
+ring at all, and a full-page screenshot renders 2px too small to read. It was
+settled by forcing the rule on and counting painted accent pixels per row.
+`909c123`, `d52a893`, `68798f0`.
+
+#### The deploy
+
+One deploy carried all four, and it is the first exercise of the check that
+[#28] added. The container reported healthy, and then the script asked
+<https://sheet.holisticagency.com/api/health> which build answered:
+`68798f0 answered. The build that shipped is the build that runs.`
+
+Measured on the deployed site afterwards: the health route answers
+`{"ok":true,"build":"68798f0","builtAt":"2026-08-24T09:31Z"}`, the `build` meta
+tag agrees, **Lighthouse accessibility is 100** with `target-size` scoring 1 and
+one red at weight 0, the three demo images answer 200 with no cookie and
+`/i/{imageId}` answers 401 to a caller with no session. The three neighbour
+containers were untouched, at 39 and 47 hours of uptime.
 
 ---
 
@@ -1365,7 +1452,8 @@ log entry below.
 
 1. **No section 11 gate depends on any slice.** All nine are met on the deployed
    site, and the ten slices are done or cut. What is left is the issue tracker,
-   which grew by 13 items in the last half hour of the weekend.
+   which grew by 13 items in the last half hour of the weekend. Four of those
+   are closed on 2026-08-24 — see the log entry at the top.
 2. **The light theme is unbuilt.** The values are held in `globals.css` and
    nothing shows them. Turning it on needs a control and one checked screen.
    [#26](https://github.com/panos-zamos/contact-sheet/issues/26).

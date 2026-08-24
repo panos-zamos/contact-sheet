@@ -58,7 +58,7 @@ docker volume create cs-preflight-data
 docker run -d --name cs-preflight -p 127.0.0.1:3103:3003 \
   -v cs-preflight-data:/app/data contact-sheet:preflight
 
-curl -s http://127.0.0.1:3103/api/health                       # {"ok":true}
+curl -s http://127.0.0.1:3103/api/health         # {"ok":true,"build":...,"builtAt":...}
 curl -s http://127.0.0.1:3103/ | grep -o '<title>[^<]*</title>'  # Contact Sheet
 docker exec cs-preflight node -e \
   "fetch('http://127.0.0.1:3003/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
@@ -199,7 +199,7 @@ restart of the container attaches the mount again. To recover without one,
 ## Checks after a deploy
 
 ```bash
-curl -s https://sheet.holisticagency.com/api/health          # {"ok":true}
+curl -s https://sheet.holisticagency.com/api/health   # {"ok":true,"build":...,"builtAt":...}
 ssh root@holisticagency.com 'docker logs --tail 40 contact-sheet'
 ```
 

@@ -6,7 +6,8 @@ that exists on 2026-08-23, and they mark clearly what the code does not do yet.
 
 It is live at **<https://sheet.holisticagency.com>**, and since 2026-08-23 the
 page there is the product and not the scaffold. The deployed image is built from
-commit `43d3648`, which carries every slice, so the live site and the code agree.
+commit `68798f0`, which carries every slice and the fixes that followed, so the
+live site and the code agree.
 The page states its own commit in the top corner and in a `build` meta tag.
 [progress.md](progress.md) says where the work stands, and the root
 [`../README.md`](../README.md) is the front door.
@@ -108,9 +109,11 @@ Spec section 11 says v1 is finished only when it is deployed. Current state:
 
 **All nine gates are met, and the deployed site is the code.** The first deploy
 ran on 2026-08-23 at 16:36 UTC from commit `4cef6b6`, and further deploys
-followed as the last slices landed. The image that answers today is `43d3648`, and
+followed as the last slices landed. The image that answers today is `68798f0`, and
 the page states that commit itself. <https://sheet.holisticagency.com> answers
-200, its title is `Contact Sheet`, and `/api/health` answers `{"ok":true}`.
+200, its title is `Contact Sheet`, and `/api/health` answers
+`{"ok":true,"build":"68798f0","builtAt":"2026-08-24T09:31Z"}` — the deploy
+script reads that `build` field and stops when it is not the build it shipped.
 
 **Each row below says where its gate was measured.** Gates 1, 2, 3, 5 and 6 need
 a Black Forest Labs key in the key panel, so Panos closed them by hand on the

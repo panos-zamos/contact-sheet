@@ -13,6 +13,32 @@
 sheet.holisticagency.com {
 	encode gzip
 
+	# Issue #22. Who arrives, counted here and nowhere else. The app writes no
+	# row and sets no cookie for a visitor who only looks, so the proxy is the
+	# one place an arrival can be recorded. The address is masked before the
+	# line is written, and the cookie never enters the file.
+	log {
+		output file /data/sheet-access.log {
+			roll_size 5MiB
+			roll_keep 3
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 32
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 32
+				}
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+
 	# A reference image travels up as a form upload (spec section 4.3).
 	request_body {
 		max_size 20MB

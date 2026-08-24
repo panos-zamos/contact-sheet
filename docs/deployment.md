@@ -46,6 +46,7 @@ the two differ. It names both strings when it stops.
 | `deploy/.env.example` | The two variables the droplet may set. Copy to `deploy/.env` **on the droplet**. |
 | `deploy/Caddyfile.sheet` | The site block to append to `/opt/a-apps/deploy/Caddyfile`. |
 | `scripts/deploy.sh` | Build, ship, restart, check. |
+| `scripts/visits.sh` | Reads the access log on the droplet and reports arrivals. |
 
 ## Try the image here first
 
@@ -148,6 +149,45 @@ Two cautions about the a-apps stack, found while deploying and not fixed here:
   still on the host.
 - The DigitalOcean registry is on the Starter tier, which allows one repository
   and holds two, so nothing can be pushed to it at all.
+
+## The access log
+
+Issue #22 asks who arrives. The app cannot answer: `GET /api/nodes` reads the
+session and never creates one, so a visitor who opens the sheet and leaves costs
+no row and no cookie. The proxy is the one place an arrival is seen.
+
+`deploy/Caddyfile.sheet` therefore switches on an access log for this site alone.
+It writes to `/data/sheet-access.log` inside the `deploy_caddy_data` volume, at
+5 MiB a file and three files kept, and Caddy takes the same lines out of the
+container output — the Docker daemon runs `json-file` with no rotation set, so a
+log on stdout would grow without a limit.
+
+Two fields are changed before a line is written. The address is masked to a /24,
+and the cookie and the authorisation header are dropped. A masked address cannot
+name a person, and the count does not need one. The cost is that two readers
+behind one carrier look like one reader.
+
+```bash
+./scripts/visits.sh          # the last 14 days
+./scripts/visits.sh 90
+```
+
+The script counts a page load and not a request, and it counts robots apart. It
+parses on the laptop, because the droplet has no jq.
+
+**A deploy of this project cannot undo it.** `scripts/deploy.sh` never touches
+Caddy — it builds an image, ships it over SSH and restarts one container. A
+deploy of the **a-apps** Caddyfile can, because that file is the running copy.
+The block is now identical in all three places, so a copy from either repository
+carries the log with it:
+
+| Copy | Where |
+|---|---|
+| Running | `/opt/a-apps/deploy/Caddyfile` on the droplet |
+| Source of truth for the block | `deploy/Caddyfile.sheet` here |
+| The other repository | `deploy/Caddyfile` in a-apps |
+
+Compare all three before you change any one of them.
 
 ## State
 

@@ -16,6 +16,7 @@ import { frameNumber, frameView, heldState } from '@/lib/frame-view';
 import { keyLapse } from '@/lib/key-lapse';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
 import { columns, editCount, neighbour, tree, type Direction } from '@/lib/miller';
+import { newestFrame, quickTarget } from '@/lib/quick-nav';
 import { useFrames, type Clock } from '@/lib/use-frames';
 import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
 
@@ -43,6 +44,14 @@ import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
  *  the three buttons names this sentence with `aria-describedby`. */
 const DEMO_REASON =
   'These need your own Black Forest Labs key. Paste it in the panel above, and you get an empty sheet of your own.';
+
+/** The paragraph that says why the quick move is shut, issue #21. The control
+ *  names it with `aria-describedby`, so a screen reader reads the reason with
+ *  the button, and it is drawn beside it for everybody else.
+ *
+ *  The id is fixed for the same reason `cs-locked` is: it is drawn in the head
+ *  of the selected column, and one browser has one of those. */
+const NEWEST_HERE = 'cs-newest-here';
 
 /** The prompt and the composer, directly under the selected card.
 
@@ -218,7 +227,7 @@ export function Browser() {
   // the end of a chain, and the window around it hides the branch. `DEMO_START`
   // puts both frames of "with flying aircraft over" side by side in the wide
   // column, which is the claim of the product in one paint.
-  const newest = rows.length ? rows[rows.length - 1].id : null;
+  const newest = newestFrame(rows);
   const fallback = demo ? DEMO_START : newest;
   // `byId` is the demo tree or the visitor's, never both. A demo id held in
   // `chosen` when the key arrives therefore fails this test and is dropped.
@@ -352,6 +361,25 @@ export function Browser() {
     if (next === null || !byId.has(next)) return;
     select(next, false);
   }, [byId, select, t]);
+
+  /**
+   * The quick move to the newest frame, issue #21.
+   *
+   * `jump` is the whole state of the control: the frame the move lands on, or
+   * null where there is no move to make. One predicate therefore holds the
+   * button shut and refuses the key, so the two can never disagree.
+   *
+   * The move goes through `select` like every other move, so the tab stop
+   * follows the selection and the `[selectedId]` effect brings the new column
+   * into view and puts the focus on the card. A jump that focused the card
+   * itself would leave the tab stop behind, and one that focused nothing would
+   * strand a keyboard visitor on a button that has just gone dim.
+   */
+  const jump = quickTarget(newest, selectedId);
+  const toNewest = useCallback(() => {
+    if (jump === null) return;
+    select(jump, false);
+  }, [jump, select]);
 
   useEffect(() => {
     // The card first, then the block. The block is about 150px under a 544px
@@ -573,7 +601,54 @@ export function Browser() {
                   className={`col col-${col.width}`}
                   style={width}
                 >
-                  <h2 className="col-head" id={headId}>{head}</h2>
+                  {isSelectedColumn ? (
+                    /* The quick move rides in the head of the selected column,
+                       issue #21. It is a row that already exists, so the
+                       control costs the tree no height — issue #23 says the
+                       band above the columns already takes a third of the
+                       first screen, and a new row there would make the thing
+                       this fixes worse.
+                       The head keeps its own `h2` and its id, so the list
+                       below is still named by the generation alone. A button
+                       inside the heading would put "newest" in the name of
+                       every list in this column. */
+                    <div className="col-head head-row">
+                      <h2 id={headId} className="head-text">{head}</h2>
+                      <button
+                        type="button"
+                        onClick={toNewest}
+                        /* `aria-disabled` and never `disabled`, slice 9. A
+                           disabled button leaves the tab order, so a keyboard
+                           visitor would meet a control that is there on one
+                           frame and gone on the next. The callback refuses the
+                           move instead. */
+                        aria-disabled={jump === null || undefined}
+                        aria-describedby={jump === null ? NEWEST_HERE : undefined}
+                        /* The drawn word is "newest", which is not a sentence.
+                           The name says the whole move and contains the drawn
+                           word, so the label is in the name. The key is a
+                           property of the control and not part of its name. */
+                        aria-label="Go to the newest frame"
+                        aria-keyshortcuts="End"
+                        className="to-newest"
+                      >
+                        newest
+                      </button>
+                      {jump === null ? (
+                        /* The reason the control is shut, visible and named by
+                           it — the composer idiom. The id is fixed, and only
+                           one column is ever the selected one. */
+                        <p id={NEWEST_HERE} className="head-note">you are on it</p>
+                      ) : (
+                        /* The key, for the visitor who can see it. It is
+                           hidden from the name so that the drawn text of the
+                           button stays a substring of it. */
+                        <span className="head-key" aria-hidden="true">End</span>
+                      )}
+                    </div>
+                  ) : (
+                    <h2 className="col-head" id={headId}>{head}</h2>
+                  )}
 
                   {col.items.length === 0 ? (
                     <div className="held">
@@ -619,6 +694,7 @@ export function Browser() {
                               tabIndex={id === stop ? 0 : -1}
                               onSelect={select}
                               onMove={move}
+                              onNewest={toNewest}
                               cardRef={isSelected ? selectedCard : undefined}
                             />
                             {isSelected && (

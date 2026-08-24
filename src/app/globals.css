@@ -152,15 +152,31 @@
 
     A 3px ring at 4px offset needs 7px, so 8px holds it with one to spare.
   */
+  /*
+    The head band is 24px tall, and the two numbers below pay for it.
+
+    Issue #21 puts a button in the head of the selected column, and WCAG 2.5.8
+    asks for 24px of target. The line box of the head is 13.5px, so the band
+    grows by 10.5px — and the growth is taken back from the 14px above it and
+    the 10px below it, 5.25px each. The head text and every tile therefore stay
+    at the y they were drawn at, in every column at once. Measured in Chrome on
+    2026-08-24: the first tile of the selected column and the head text of all
+    five columns do not move.
+
+      padding-top  14 − 5.25 = 8.75      gap  10 − 5.25 = 4.75
+
+    The 5.25 is half of 10.5, because a taller line box grows above and below
+    the words in equal parts. See `.col-head` and `.to-newest`.
+  */
   .col {
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: 10px;
+    gap: 4.75px;
     height: 100%;
     width: calc(var(--col-w) + 16px);
     margin-inline: -8px;
-    padding: 14px 8px 28px;
+    padding: 8.75px 8px 28px;
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -192,6 +208,10 @@
     color: var(--faint);
     font-family: var(--font-mono);
     font-size: 9px;
+    /* The band of the note above. Every head carries it, so the five heads
+       keep one baseline, and the words sit in the middle of it because a line
+       box adds its leading above and below in equal parts. */
+    line-height: 24px;
     font-weight: 400;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -202,6 +222,77 @@
   .col-544 .col-head {
     color: var(--accent);
   }
+
+  /*
+    The head of the selected column carries the quick move to the newest frame,
+    issue #21. It rides in a row that already exists, and the tree keeps its
+    height — the band above pays for the button, not the columns. Measured in
+    Chrome on 2026-08-24: the first tile sits at the same y as before the work.
+
+    The button is 24px because Lighthouse reads WCAG 2.5.8 through the axe
+    `target-size` rule, at weight 7. A 13.5px button, which is what the line box
+    of the words gives, scored 96 on the deployed audit of 100. The spacing
+    exception does not save it either: the head is sticky, so a tile scrolls
+    under it and there is no clear space to claim.
+
+    The words truncate first. `min-width: 0` on the heading is what lets them,
+    because a flex item does not shrink below its content otherwise, and the
+    control must never be pushed out of the column.
+  */
+  .head-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .head-row .head-text {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .head-row .head-note,
+  .head-row .head-key {
+    flex: none;
+    margin: 0;
+    color: var(--faint);
+  }
+  .to-newest {
+    flex: none;
+    border: 1px solid var(--line2);
+    border-radius: 3px;
+    padding: 0 6px;
+    /* 22 plus the two borders is 24, which is the target WCAG 2.5.8 asks for
+       and the height of the band it sits in. See the note above. */
+    line-height: 22px;
+    /* The row shouts, because every label in it is a label. The control is not
+       one, so it keeps its own case and reads as the one thing to press. A
+       browser that transforms button text on its own would take that away. */
+    text-transform: none;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .to-newest:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .to-newest:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* The shut state changes the colour to another token that reads on this
+     ground, and never the opacity. The head is 9px type, and 60% of --dim on
+     --ground is under the 4.5:1 that small text needs. The ladder --dim >
+     --faint keeps the difference visible. */
+  .to-newest[aria-disabled='true'] {
+    border-color: var(--line);
+    color: var(--faint);
+    cursor: default;
+  }
+  .to-newest[aria-disabled='true']:hover {
+    border-color: var(--line);
+    color: var(--faint);
+  }
+
   .col-list {
     display: flex;
     flex-direction: column;

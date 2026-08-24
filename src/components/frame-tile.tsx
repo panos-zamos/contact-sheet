@@ -5,6 +5,7 @@ import { formatElapsed, useElapsed } from '@/lib/elapsed';
 import { frameView, imageHref, type FrameKind } from '@/lib/frame-view';
 import { editLabel, editLabelShort, type Direction } from '@/lib/miller';
 import type { NodeRow } from '@/lib/node';
+import { NEWEST_KEY } from '@/lib/quick-nav';
 
 /*
   One frame in a column.
@@ -70,6 +71,10 @@ export interface FrameTileProps {
   /** One arrow key on this card. The card reports the direction and never sees
    *  the tree — `neighbour` in src/lib/miller.ts reads it. */
   onMove: (id: string, dir: Direction) => void;
+  /** `End` on this card, issue #21. The card reports the press and never asks
+   *  which frame is the newest — `quickTarget` in src/lib/quick-nav.ts holds
+   *  that, and the browser refuses the move where there is none. */
+  onNewest: () => void;
   /** Set on the selected card only, so the browser can bring it into view. */
   cardRef?: RefObject<HTMLDivElement | null>;
 }
@@ -132,7 +137,8 @@ const ARROWS: Record<string, Direction> = {
 };
 
 export function FrameTile({
-  node, number, clock, edits, tier, selected, onPath, tabIndex, onSelect, onMove, cardRef,
+  node, number, clock, edits, tier, selected, onPath, tabIndex,
+  onSelect, onMove, onNewest, cardRef,
 }: FrameTileProps) {
   const view = frameView(node.status, !!node.image_id);
 
@@ -168,6 +174,20 @@ export function FrameTile({
       // the selection instead. Both would fight over the same scrollport.
       event.preventDefault();
       onMove(node.id, dir);
+      return;
+    }
+
+    // The quick move to the newest frame, issue #21. It is read here for the
+    // same reason the arrows are: `End` means end-of-line in a text field, and
+    // the prompt field and the key field are siblings of a card and never
+    // children of one. A listener on the document or on the strip would take
+    // the key from every field on the page.
+    if (event.key === NEWEST_KEY) {
+      // The column scrolls to its end on `End`, so the key is stopped even
+      // where the move has nowhere to go. A key that changes no selection must
+      // not move the browser under the visitor either.
+      event.preventDefault();
+      onNewest();
       return;
     }
 

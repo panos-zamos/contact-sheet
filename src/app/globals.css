@@ -952,6 +952,13 @@
     painted over it. The open map and its scrim take 4, so they cover the badge
     as well — a modal that another chip sits on top of is not one.
   */
+  /*
+    The 22px is where the panel rests. The component writes a larger `bottom`
+    inline where the panel has to lift to clear a control of the composer, and
+    the rule is `liftOf` in src/lib/minimap.ts. The lift is never animated: a
+    transition would chase a card that is still loading, and the panel has to
+    settle in one frame.
+  */
   .minimap-dock {
     position: fixed;
     right: 22px;

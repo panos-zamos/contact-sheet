@@ -324,3 +324,75 @@ export function dotLabel(number: string, selected: boolean): string {
 export function mapCount(frames: number, lit: number): string {
   return `${frames} · ${lit} lit`;
 }
+
+/** A box in window coordinates, as `getBoundingClientRect` gives it. */
+export interface Rect {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface LiftRoom {
+  /**
+   * The panel where it rests, with no lift at all.
+   *
+   * It must be worked out from the window and the size of the panel, and never
+   * read back off the panel while it is lifted. See the note below.
+   */
+  panel: Rect;
+  /** The controls the panel must not cover. */
+  controls: readonly Rect[];
+  /** The highest the top of the panel may go. Above this line is the band the
+   *  columns do not own, and the panel never goes there. */
+  ceiling: number;
+  /** The room the panel keeps over a control it clears. */
+  gap: number;
+}
+
+/**
+ * How far the closed panel lifts, issue #7.
+ *
+ * The panel rests in the bottom-right corner, and the composer of the selected
+ * column reaches down the page. Below about 1256px of window width the two meet,
+ * and measurement showed the panel taking the press of the Generate button.
+ * Panos decided the panel lifts: it keeps its corner and its size, and it slides
+ * up far enough to clear the control. It then covers a tile instead, and tiles
+ * are large and there are many.
+ *
+ * **WHY THIS CANNOT OSCILLATE.** A rule that asked what is under the panel would
+ * read a layout the panel is part of: it lifts, nothing collides, it drops, and
+ * it collides again. Two things stop that here.
+ *
+ * 1. Every input is independent of the answer. The resting rect comes from the
+ *    window and the size of the panel, never from where the panel is now. The
+ *    control rects come from the composer, which is in the flow and cannot see a
+ *    fixed panel at all.
+ * 2. The set of controls to clear is chosen on the x axis only, which the lift
+ *    never changes, and the panel then rises above the topmost of them. So the
+ *    answer does not depend on which of them it happens to touch today.
+ *
+ * Together those make one evaluation final. `tests/minimap.test.ts` proves it by
+ * feeding the lifted panel back in as the resting one and getting zero.
+ *
+ * Where the ceiling stops the lift, the panel rises as far as it can and no
+ * further. It never leaves the window and it never enters the band above the
+ * columns. A panel that hid itself instead would take the map away from the
+ * visitor exactly when the sheet is at its most cramped.
+ */
+export function liftOf(room: LiftRoom): number {
+  const { panel, controls, ceiling, gap } = room;
+
+  // The x axis only. A lift moves nothing sideways, so this set is fixed and
+  // the answer below cannot depend on where the panel already sits.
+  const across = controls.filter((c) => c.left < panel.right && panel.left < c.right);
+  if (across.length === 0) return 0;
+
+  const touches = across.some((c) => c.top < panel.bottom && panel.top < c.bottom);
+  if (!touches) return 0;
+
+  const highest = across.reduce((top, c) => Math.min(top, c.top), Infinity);
+  const want = panel.bottom - highest + gap;
+  const can = Math.max(0, panel.top - ceiling);
+  return clamp(0, want, can);
+}

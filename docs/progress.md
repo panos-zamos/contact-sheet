@@ -537,7 +537,7 @@ visitor can see is a dot they can press.
 
 | File | What changed |
 |---|---|
-| `src/lib/minimap.ts` | New. The geometry, the fit rule, the arrow rule and the words. 42 cases |
+| `src/lib/minimap.ts` | New. The geometry, the fit rule, the lift rule, the arrow rule and the words. 53 cases |
 | `src/components/minimap.tsx` | New. The closed panel and the open map |
 | `src/components/browser.tsx` | The panel is mounted, and a dot selects through `select` |
 | `src/app/globals.css` | `--dot-dim` raised in both palettes, `--scrim` added, and the map rules |
@@ -591,6 +591,47 @@ ring would not have been drawn on the pointer path at all. It matches on the
 keyboard path. `:focus` draws in both, and a dot is reachable only while a modal
 map is open. Counted in painted pixels around the focused dot: 308 accent pixels
 in dark and 315 in light, against 0 around an unfocused one.
+
+#### The panel lifts, rather than covering the one control that matters
+
+The panel floats over the strip, which Panos asked for, so it covers tiles. It
+also reached the composer. Measured at seven widths: at 1920 and 1440 it covers
+nothing, at 1280 it covers 13% of the Generate button with the centre still
+pressable, and at 1200 and below it took the press.
+
+No size and no inset fixes that. The composer sits at a y the layout decides
+from the top of the page, and the panel sits at a y the window decides from the
+bottom, so the two bands cross at some window height whatever the numbers are.
+A right gutter on the strip would fix it and would cost the columns width.
+
+Panos decided the panel lifts. It keeps its corner, its 22px insets and its
+size, and it slides up far enough to clear the control, plus 8px. It covers a
+tile instead, and tiles are large and there are many. `liftOf` in
+`src/lib/minimap.ts` is the rule, with eleven cases of its own.
+
+**Why it cannot oscillate.** A rule that asked what is under the panel would
+read a layout the panel is part of: lift, nothing collides, drop, collide. Two
+things stop it. Every input is independent of the answer — the resting rect
+comes from the window and the size of the panel, never from where the panel is
+now. And the controls to clear are chosen on the x axis, which a lift never
+changes, so the panel rises above the topmost of them and the answer does not
+depend on which one it happens to touch. A test feeds the lifted panel back in
+as the resting one and gets zero, at the ceiling as well as below it.
+
+Nothing is animated. A transition would chase a card that is still loading.
+
+Measured at 1920, 1440, 1280, 1200, 1024 and 390, in the demo state and with a
+sheet of thirty frames: `elementFromPoint` at the centre of every composer
+control answers that control and never the panel. The panel reads `bottom: 22px`
+where nothing collides and 156.5px to 158.6px where the lift is active, it stays
+whole and inside the window, and the first tile does not move from 90.5px.
+Twelve forced remeasures give one value, and a walk through six window sizes
+returns the same number for the same size.
+
+The open map does not lift. It is modal over a scrim, so every control under it
+is already out of reach, and its size is worked out from the room between its
+corner and the top of the window — a lift pushed it 70px past the top of an
+800px window. It stays in its corner, where it still covers the lifted panel.
 
 #### Found beside the slice
 

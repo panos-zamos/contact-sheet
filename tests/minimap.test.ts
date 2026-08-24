@@ -11,6 +11,7 @@ import {
   mapShows,
   radii,
   shape,
+  liftOf,
   step,
   strokes,
   type Fit,
@@ -381,5 +382,92 @@ describe('mapCount', () => {
   it('draws the two numbers of design/miller-columns.html', () => {
     expect(mapCount(30, 5)).toBe('30 · 5 lit');
     expect(mapCount(7, 3)).toBe('7 · 3 lit');
+  });
+});
+
+/**
+ * The lift, issue #7. The numbers are a 1200x800 window, which is the width
+ * where the measurement found the panel taking the press of Generate.
+ */
+describe('liftOf', () => {
+  /** The panel at rest: 170 wide and 106 tall, 22px in from both edges. */
+  const PANEL = { left: 1008, right: 1178, top: 672, bottom: 778 };
+  /** The composer of the selected column at 1200x800, measured in Chrome. */
+  const GENERATE = { left: 1015, right: 1114, top: 652, bottom: 694 };
+  const FIELD = { left: 556, right: 991, top: 649, bottom: 696 };
+  const ACTIONS = { left: 570, right: 745, top: 710, bottom: 734 };
+  const ROOM = { ceiling: 58, gap: 8 };
+
+  const at = (panel: typeof PANEL, controls: (typeof PANEL)[]) =>
+    liftOf({ panel, controls, ...ROOM });
+
+  it('does not move where no control is under it', () => {
+    // 1440 and 1920: the selected column ends left of the panel.
+    expect(at({ left: 1248, right: 1418, top: 672, bottom: 778 }, [GENERATE, FIELD])).toBe(0);
+  });
+
+  it('does not move for a control that shares no x with it', () => {
+    expect(at(PANEL, [FIELD])).toBe(0);
+  });
+
+  it('does not move for a control beside it that shares no y', () => {
+    expect(at(PANEL, [{ ...GENERATE, top: 300, bottom: 342 }])).toBe(0);
+  });
+
+  it('clears the control it touches, with the gap', () => {
+    // 778 − 652 + 8. The panel ends 8px above the top of Generate.
+    expect(at(PANEL, [GENERATE])).toBe(134);
+  });
+
+  it('rises above the topmost control it shares x with, not only the one it touches', () => {
+    // The actions row is under the panel as well and starts lower. The answer
+    // must not depend on which of them the resting panel happens to reach.
+    expect(at(PANEL, [GENERATE, ACTIONS])).toBe(134);
+    expect(at(PANEL, [ACTIONS, GENERATE])).toBe(134);
+  });
+
+  it('reads the same answer whatever order the controls arrive in', () => {
+    const one = at(PANEL, [GENERATE, ACTIONS, FIELD]);
+    const two = at(PANEL, [FIELD, ACTIONS, GENERATE]);
+    expect(one).toBe(two);
+  });
+
+  it('settles in one step, which is what stops it oscillating', () => {
+    const up = at(PANEL, [GENERATE, ACTIONS]);
+    expect(up).toBeGreaterThan(0);
+    // The lifted panel, fed back in as though it were the resting one. A rule
+    // that read the layout under itself would answer a second lift here, and
+    // then a drop, and then a lift.
+    const moved = { ...PANEL, top: PANEL.top - up, bottom: PANEL.bottom - up };
+    expect(at(moved, [GENERATE, ACTIONS])).toBe(0);
+  });
+
+  it('stops at the ceiling and settles there too', () => {
+    // A control so tall that clearing it would put the panel in the band above
+    // the columns.
+    const tall = { ...GENERATE, top: 100, bottom: 760 };
+    const up = at(PANEL, [tall]);
+    expect(up).toBe(PANEL.top - ROOM.ceiling);
+    const moved = { ...PANEL, top: PANEL.top - up, bottom: PANEL.bottom - up };
+    // At the ceiling there is no room left, so the rule asks for no more.
+    expect(at(moved, [tall])).toBe(0);
+  });
+
+  it('never lifts the panel out of the window', () => {
+    const tall = { ...GENERATE, top: -400, bottom: 760 };
+    const up = at(PANEL, [tall]);
+    expect(PANEL.top - up).toBeGreaterThanOrEqual(ROOM.ceiling);
+  });
+
+  it('never answers a negative number, so the panel cannot sink', () => {
+    // A control that ends above the panel shares y with nothing.
+    expect(at(PANEL, [{ ...GENERATE, top: 400, bottom: 500 }])).toBe(0);
+    for (const top of [600, 650, 700, 750, 777]) {
+      expect(at(PANEL, [{ ...GENERATE, top, bottom: top + 42 }])).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('has nothing to do on an empty composer', () => {
+    expect(at(PANEL, [])).toBe(0);
   });
 });

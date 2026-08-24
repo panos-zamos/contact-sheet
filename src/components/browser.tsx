@@ -366,6 +366,9 @@ export function Browser() {
   // around it stays where the visitor left it. Slice 9 owns the same move
   // across columns.
   const selectedCard = useRef<HTMLDivElement | null>(null);
+  /** The scrollport of the strip. The map panel reads its top, which is the
+   *  highest the panel may lift — see `liftOf` in src/lib/minimap.ts. */
+  const stripWrap = useRef<HTMLDivElement | null>(null);
   const selectedBlock = useRef<HTMLDivElement | null>(null);
   const promptField = useRef<HTMLInputElement | null>(null);
 
@@ -666,7 +669,7 @@ export function Browser() {
       )}
 
       {read === 'ready' && view && selected && (
-        <div className="strip-wrap min-h-0 flex-1">
+        <div className="strip-wrap min-h-0 flex-1" ref={stripWrap}>
           <div className="strip">
             {view.columns.map((col) => {
               const tier = col.width as Tier;
@@ -873,6 +876,8 @@ export function Browser() {
           path={view.path}
           selectedId={selected.id}
           onPick={fromMap}
+          blockRef={selectedBlock}
+          stripRef={stripWrap}
         />
       )}
     </main>

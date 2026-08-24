@@ -2,11 +2,11 @@
 
 import {
   useCallback, useEffect, useMemo, useRef, useState,
-  type CSSProperties, type KeyboardEvent,
+  type CSSProperties, type KeyboardEvent, type RefObject,
 } from 'react';
 import { type Direction, type Tree } from '@/lib/miller';
 import {
-  MIN_TARGET, at, dotLabel, fit, mapCount, mapLabel, radii, shape, step, strokes,
+  MIN_TARGET, at, dotLabel, fit, liftOf, mapCount, mapLabel, radii, shape, step, strokes,
   type Fit, type Shape,
 } from '@/lib/minimap';
 
@@ -70,13 +70,14 @@ const INSET = 22;
  * Generate button, and `elementFromPoint` at the centre of that button still
  * answers the button, so the control stays pressable.
  *
- * Below about 1256px of window width the button's centre goes under the panel.
+ * Below about 1256px of window width the button's centre went under the panel.
  * No size and no inset fixes that: the composer sits at a y the layout decides
  * from the top of the page, and this panel sits at a y the window decides from
  * the bottom, so the two bands cross at some window height whatever the numbers
- * are. A right gutter on the strip would fix it and would cost the columns
- * width, which the owner ruled out. It needs an owner decision, and it is in
- * the trace and in the report.
+ * are. Panos decided on 2026-08-24 that the panel lifts instead. It keeps its
+ * corner, its insets and its size, and it slides up far enough to clear the
+ * control. It then covers a tile, and tiles are large and there are many.
+ * `liftOf` in src/lib/minimap.ts holds the rule.
  */
 const CLOSED = { wide: { w: 168, h: 104 }, phone: { w: 108, h: 68 } };
 const PHONE = 520;
@@ -105,6 +106,16 @@ const OPEN_ROOM = { pad: 16, minGap: MIN_TARGET, maxGap: 44 };
  *  point of opening the map is the room it buys the dots. A sparse tree still
  *  stays small — the gap cap above holds it, not a box size. */
 const OPEN_FLOOR = { w: 180, h: 120 };
+
+/**
+ * The room the panel keeps over a control it lifts to clear.
+ *
+ * A control in this app carries a 2px focus ring at 2px offset, so four of
+ * these eight pixels stop the panel from sitting on that ring. The other four
+ * make the clearance visible, which is what tells a visitor the panel moved for
+ * a reason.
+ */
+const LIFT_GAP = 8;
 
 /** The head row of the open map, the note under it, and the two borders of the
  *  box. The fit rule is given the room that is left, so the map can never grow
@@ -200,9 +211,16 @@ export interface MinimapProps {
   /** Selects a frame and puts the focus back on the sheet. The map closes
    *  first, so the browser never has to know a map was open. */
   onPick: (id: string) => void;
+  /** The block under the selected card, which holds the composer. The panel
+   *  lifts to clear the controls in it — see `liftOf` in src/lib/minimap.ts.
+   *  The browser owns this node and hands it over, so the panel never goes
+   *  looking through the document for something it does not own. */
+  blockRef: RefObject<HTMLDivElement | null>;
+  /** The scrollport of the strip. Its top is the highest the panel may rise. */
+  stripRef: RefObject<HTMLDivElement | null>;
 }
 
-export function Minimap({ t, numbers, path, selectedId, onPick }: MinimapProps) {
+export function Minimap({ t, numbers, path, selectedId, onPick, blockRef, stripRef }: MinimapProps) {
   const [open, setOpen] = useState(false);
 
   /**
@@ -235,6 +253,79 @@ export function Minimap({ t, numbers, path, selectedId, onPick }: MinimapProps) 
   const trigger = useRef<HTMLButtonElement | null>(null);
   const closer = useRef<HTMLButtonElement | null>(null);
   const dots = useRef(new Map<string, HTMLButtonElement>());
+
+  /**
+   * How far the panel is lifted out of its corner, in pixels.
+   *
+   * Zero at every size where nothing collides, which is every size the design
+   * was drawn for. `liftOf` in src/lib/minimap.ts holds the rule and the proof
+   * that one evaluation is final.
+   */
+  const [raise, setRaise] = useState(0);
+
+  /**
+   * Reads the composer and answers the lift.
+   *
+   * The resting rect is worked out from the window and the size of the panel,
+   * and never read back off the panel. That is what keeps the input of the rule
+   * clear of its own output — see the note on `liftOf`. Only the width and the
+   * height are read off the element, and a lift changes neither.
+   */
+  const remeasure = useCallback(() => {
+    const panel = trigger.current;
+    if (!panel) return;
+    const size = panel.getBoundingClientRect();
+    const rest = {
+      left: window.innerWidth - INSET - size.width,
+      right: window.innerWidth - INSET,
+      top: window.innerHeight - INSET - size.height,
+      bottom: window.innerHeight - INSET,
+    };
+    const block = blockRef.current;
+    const controls = block
+      ? [...block.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+      : [];
+    setRaise(liftOf({
+      panel: rest,
+      controls,
+      ceiling: stripRef.current?.getBoundingClientRect().top ?? 0,
+      gap: LIFT_GAP,
+    }));
+  }, [blockRef, stripRef]);
+
+  /**
+   * When the answer is read again.
+   *
+   * The composer moves for four reasons, and each one is here: the window
+   * resizes, the selection moves to a card of another height, the block itself
+   * grows or shrinks as an image arrives, and the row above the columns opens
+   * its second paragraph, which pushes the whole strip down. A `ResizeObserver`
+   * on the block and on the strip answers the last two, and it reports the
+   * first reading as soon as it starts to observe.
+   *
+   * The column scroll is here as well. The composer moves with it, and a panel
+   * that stayed put would cover the control again as soon as the visitor
+   * scrolled. Nothing is animated, so the panel arrives in one frame and
+   * settles — a transition would chase a card that is still loading.
+   */
+  useEffect(() => {
+    remeasure();
+    const watch = new ResizeObserver(remeasure);
+    const block = blockRef.current;
+    const strip = stripRef.current;
+    if (block) watch.observe(block);
+    if (strip) watch.observe(strip);
+    const column = block?.closest('.col') ?? null;
+    column?.addEventListener('scroll', remeasure, { passive: true });
+    window.addEventListener('resize', remeasure);
+    return () => {
+      watch.disconnect();
+      column?.removeEventListener('scroll', remeasure);
+      window.removeEventListener('resize', remeasure);
+    };
+  }, [remeasure, blockRef, stripRef, selectedId]);
 
   const s = useMemo(() => shape(t), [t]);
   const lit = useMemo(() => new Set(path), [path]);
@@ -341,8 +432,22 @@ export function Minimap({ t, numbers, path, selectedId, onPick }: MinimapProps) 
     '--map-box-h': `${openFit.boxHeight}px`,
   } as CSSProperties;
 
+  /*
+    The lift, applied to the closed panel only.
+
+    THE OPEN MAP DOES NOT LIFT, and that is the right answer for two reasons.
+    It needs no clearance: it is a modal dialog over a scrim, so every control
+    under it is already out of reach of a pointer and out of the tab order. And
+    its size is worked out from the room between its corner and the top of the
+    window, so a lift would push it off the top unless that sum knew about the
+    lift as well. Measured on 2026-08-24: a lifted map ran 70px past the top of
+    a 800px window. It stays in its corner, where it still covers the lifted
+    panel, because a map of a real sheet is far taller than the panel is.
+  */
+  const lifted = { bottom: INSET + raise } as CSSProperties;
+
   return (
-    <div className="minimap-dock">
+    <div className="minimap-dock" style={lifted}>
       {/* The closed panel. It carries no visible words at all: the drawing is
           the label, which is what Panos asked for, and a button with no visible
           text cannot fail `label-content-name-mismatch`. The name comes from

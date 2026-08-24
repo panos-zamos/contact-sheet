@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { buildIdentity, buildLabel } from "@/lib/build-id";
 import "./globals.css";
 
 // Archivo is a variable font, so one file carries the 400, 500, 600 and 700 the
@@ -31,10 +32,15 @@ const plexMono = IBM_Plex_Mono({
   `npm run dev` sets no build argument and shows `dev`. A `-dirty` suffix on the
   commit means the working tree was not clean when the image was made. It is
   true, so it is drawn.
+
+  The fallback and the label format live in `src/lib/build-id.ts`, because
+  `/api/health` answers the same pair for the deploy check and the two must not
+  drift. The two reads stay literal here: `next build` inlines only a literal
+  `process.env.NEXT_PUBLIC_...` expression.
 */
-const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || "dev";
-const BUILT_AT = process.env.NEXT_PUBLIC_BUILT_AT || "";
-const BUILD = BUILT_AT ? `${BUILD_ID} · ${BUILT_AT}` : BUILD_ID;
+const BUILD = buildLabel(
+  buildIdentity(process.env.NEXT_PUBLIC_BUILD_ID, process.env.NEXT_PUBLIC_BUILT_AT),
+);
 
 export const metadata: Metadata = {
   title: "Contact Sheet",

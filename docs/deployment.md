@@ -21,8 +21,15 @@ the day that tier changes.
 ./scripts/deploy.sh
 ```
 
-That builds the image, ships it over SSH, restarts the container and waits for
-the health check.
+That builds the image, ships it over SSH, restarts the container, waits for the
+health check, and then asks the public URL which build answers there.
+
+The last step is `scripts/verify-build.sh`. A healthy container is not a
+deployed build: `docker inspect` reads the health status and never the body, so
+the previous image passes that wait as well as the new one does. The script
+reads `NEXT_PUBLIC_BUILD_ID` from the image it ships, reads the `build` field
+from `https://sheet.holisticagency.com/api/health`, and stops the deploy when
+the two differ. It names both strings when it stops.
 
 | Flag | What it does |
 |---|---|

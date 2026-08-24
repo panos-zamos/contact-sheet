@@ -26,11 +26,16 @@ require_cmd() {
 require_cmd docker
 require_cmd ssh
 require_cmd git
+# The build check at the end reads the public URL. See scripts/verify-build.sh.
+require_cmd curl
 
 DEPLOY_HOST="${DEPLOY_HOST:-root@holisticagency.com}"
 DEPLOY_PATH="${DEPLOY_PATH:-/opt/contact-sheet}"
 REGISTRY="${REGISTRY:-registry.digitalocean.com/holisticagency}"
 IMAGE_TAG="${IMAGE_TAG:-latest}"
+# The name the deploy claims at the end, and the name the build check reads.
+# One variable, so the claim and the measurement can never point at two sites.
+PUBLIC_URL="${PUBLIC_URL:-https://sheet.holisticagency.com}"
 BUILD=1
 VIA=ssh
 
@@ -94,6 +99,33 @@ else
   echo -e "${YELLOW}No image tagged $COMMIT_TAG here. Shipping $IMAGE_TAG alone.${NC}"
 fi
 
+# What the shipped image says about itself.
+#
+# Not COMMIT_TAG. That comes from HEAD every time, and with --no-build the image
+# on this machine was made from an older commit — the branch above says so and
+# ships $IMAGE_TAG alone. A check against HEAD would then fail a correct deploy.
+# The image is the truthful source, and it carries the answer: the runner stage
+# of the Dockerfile turns the BUILD_ID argument into NEXT_PUBLIC_BUILD_ID, and
+# that is the string /api/health answers.
+#
+# The image read here is the local one, on both paths, and that is correct
+# because both paths send this exact image before the droplet starts it: `docker
+# save | ssh 'docker load'` on the SSH path, `docker push` then `docker compose
+# pull` on the registry path. A second machine that pushes the same tag between
+# the push and the pull would beat this — and the check then fails, which is the
+# answer that keeps the deploy honest.
+SHIPPED_BUILD_ID="$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' \
+  "$IMAGE:$IMAGE_TAG" | sed -n 's/^NEXT_PUBLIC_BUILD_ID=//p' | head -1)"
+if [ -z "$SHIPPED_BUILD_ID" ]; then
+  # Stop before the droplet is touched. Every image the current Dockerfile makes
+  # carries this variable, at worst as `unknown`, so an empty value means the
+  # image predates the build identity and no deploy of it can be checked.
+  echo -e "${RED}$IMAGE:$IMAGE_TAG carries no NEXT_PUBLIC_BUILD_ID.${NC}" >&2
+  echo -e "${RED}Nothing was shipped. Build again without --no-build.${NC}" >&2
+  exit 1
+fi
+echo -e "${GREEN}Shipping build $SHIPPED_BUILD_ID${NC}"
+
 if [ "$VIA" = "ssh" ]; then
   echo -e "${GREEN}Shipping to $DEPLOY_HOST over SSH${NC}"
   # The tags travel in one archive, so the shared layers cross the wire once.
@@ -137,4 +169,13 @@ if ! remote 'for i in $(seq 1 24); do
   exit 1
 fi
 
-echo -e "${GREEN}Live: https://sheet.holisticagency.com${NC}"
+# A healthy container is not a deployed build. `docker inspect` reads the health
+# status and never the body, so the previous image passes that wait as well as
+# the new one does. This asks the public URL which build answers there.
+if ! "$SCRIPT_DIR/verify-build.sh" "$PUBLIC_URL/api/health" "$SHIPPED_BUILD_ID"; then
+  echo -e "${RED}Last 40 log lines:${NC}" >&2
+  remote "docker logs --tail 40 contact-sheet" >&2
+  exit 1
+fi
+
+echo -e "${GREEN}Live: $PUBLIC_URL${NC}"

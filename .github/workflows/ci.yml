@@ -16,6 +16,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      # The route types. `RouteContext` and `LayoutProps` are global types that
+      # Next writes into .next/types, and tsc cannot see them before something
+      # generates them. A laptop passes without this line because a dev server
+      # already wrote the directory. A fresh checkout has no .next at all, so
+      # the type check below failed on every run with three TS2304 errors.
+      # `next build` writes the same types, but it runs last and costs a minute.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm test

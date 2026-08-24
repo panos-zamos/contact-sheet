@@ -28,6 +28,13 @@ export const NEWEST_KEY = 'End';
  * It is the last row in creation order, which is the order `GET /api/nodes`
  * returns and the order the sheet is numbered in. It is not the deepest frame
  * of the tree: a new root is newer than every edit before it.
+ *
+ * That is the target this control means, and the drawn words say so: the button
+ * reads "last made" and not "newest". Panos pressed "newest" on the live site
+ * on 2026-08-24 expecting the far right of the sheet and reached a root. The
+ * two are the same frame until a visitor holds more than one tree, which is the
+ * case the column browser exists for. "Take me to the far right" is a second
+ * need, and it belongs to the map — issue #7, with the reasoning on issue #31.
  */
 export function newestFrame(rows: readonly { id: string }[]): string | null {
   return rows.length ? rows[rows.length - 1].id : null;

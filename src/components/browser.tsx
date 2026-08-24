@@ -726,15 +726,27 @@ export function Browser() {
                            move instead. */
                         aria-disabled={jump === null || undefined}
                         aria-describedby={jump === null ? NEWEST_HERE : undefined}
-                        /* The drawn word is "newest", which is not a sentence.
-                           The name says the whole move and contains the drawn
-                           word, so the label is in the name. The key is a
-                           property of the control and not part of its name. */
-                        aria-label="Go to the newest frame"
+                        /* The drawn words are "last made", which is not a
+                           sentence. The name says the whole move and contains
+                           them, so the label is in the name and the
+                           `label-content-name-mismatch` audit stays quiet. The
+                           key is a property of the control and not part of its
+                           name.
+
+                           It read "newest" until 2026-08-24. Panos pressed it
+                           on the live site expecting the far right of the sheet
+                           and reached a root, because the target is the last
+                           row in creation order and a new root is newer than
+                           every edit before it. The target is right and the
+                           word was ambiguous: this control answers "take me
+                           back to what I just made". "Take me to the far right"
+                           is a second need and it belongs to the map, issue #7.
+                           See issue #31 for the whole reasoning. */
+                        aria-label="Go to the last made frame"
                         aria-keyshortcuts="End"
                         className="to-newest"
                       >
-                        newest
+                        last made
                       </button>
                       {jump === null ? (
                         /* The reason the control is shut, visible and named by

@@ -55,9 +55,29 @@ import {
  *  clears the 17px scrollbar of Windows by five. */
 const INSET = 22;
 
-/** The closed panel, at two sizes. The ratio is the 260x160 of
- *  design/miller-columns.html, near enough, and the small one is for a phone
- *  where a 168px box takes a large share of a 390px screen. */
+/**
+ * The closed panel, at two sizes. The ratio is the 260x160 of
+ * design/miller-columns.html, near enough, and the small one is for a phone
+ * where a 168px box takes a large share of a 390px screen.
+ *
+ * WHAT THE PANEL COVERS, MEASURED
+ *
+ * The panel floats over the strip, which the owner asked for, so it covers
+ * tiles. Measured in Chrome on 2026-08-24 against a production build, with a
+ * selection that has three children and with the strip at both ends of its
+ * scroll: at 1920 and 1440 the panel sits beyond the columns and covers
+ * nothing. At 1280 it covers up to two cards of a column and 13% of the
+ * Generate button, and `elementFromPoint` at the centre of that button still
+ * answers the button, so the control stays pressable.
+ *
+ * Below about 1256px of window width the button's centre goes under the panel.
+ * No size and no inset fixes that: the composer sits at a y the layout decides
+ * from the top of the page, and this panel sits at a y the window decides from
+ * the bottom, so the two bands cross at some window height whatever the numbers
+ * are. A right gutter on the strip would fix it and would cost the columns
+ * width, which the owner ruled out. It needs an owner decision, and it is in
+ * the trace and in the report.
+ */
 const CLOSED = { wide: { w: 168, h: 104 }, phone: { w: 108, h: 68 } };
 const PHONE = 520;
 

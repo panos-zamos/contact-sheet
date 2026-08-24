@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import type { KeyLapse } from '@/lib/key-lapse';
 import {
   formatCredits,
   formatSpend,
@@ -28,6 +29,18 @@ type Phase = 'prompt' | 'sending' | 'accepted' | 'held';
 export interface KeyPanelProps {
   /** Whether the server already holds a key for this session. */
   held: boolean;
+  /**
+   * The words for a session that kept its frames and lost its key, issue #17,
+   * or null when there is nothing to say. The browser derives it — see
+   * `src/lib/key-lapse.ts` — and this panel draws it and decides nothing.
+   *
+   * It is a prop and never a phase. The phase below is read once at mount and
+   * is never asked again, so a phase that carried this news would stand for the
+   * life of the page and would still be there after the key was accepted. This
+   * prop is derived from the same `hasKey` as everything else in the browser,
+   * so it turns null in the same beat.
+   */
+  lapse: KeyLapse | null;
   /** Told when a key is accepted, so the browser around this can stop asking. */
   onAccepted: () => void;
 }
@@ -48,7 +61,7 @@ function Label({ children, tone }: { children: string; tone: string }) {
   );
 }
 
-export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
+export function KeyPanel({ held, lapse, onAccepted }: KeyPanelProps) {
   const [phase, setPhase] = useState<Phase>(held ? 'held' : 'prompt');
   /*
     Whether the server holds a key at all. It is seeded from the same prop and
@@ -239,6 +252,28 @@ export function KeyPanel({ held, onAccepted }: KeyPanelProps) {
           }}
           className="flex flex-col gap-3"
         >
+          {/*
+            Why this visitor is asked for a key again, issue #17.
+
+            It stands above the field, so the reason arrives before the request
+            it explains, and it is inside the form, so it can never be drawn
+            beside the `Key accepted` row for a paint.
+
+            It carries no live region and no role, on purpose. The prop is null
+            or the same note from the first paint of this panel, and it can only
+            turn null — when a key is accepted, which takes the whole form with
+            it. So nothing ever arrives in a region here. A region that is
+            mounted with words already in it announces nothing in some readers,
+            and this panel already holds two of them, which must not nest.
+          */}
+          {lapse && (
+            <div className="flex max-w-md flex-col gap-1.5 border-l-2 border-accent pl-3">
+              <Label tone="text-accent">{lapse.label}</Label>
+              <p className="text-sm leading-relaxed text-text">{lapse.message}</p>
+              <p className="text-xs leading-relaxed text-faint">{lapse.hint}</p>
+            </div>
+          )}
+
           <label
             htmlFor="bfl-key"
             className="font-mono text-[9px] tracking-[0.1em] text-faint uppercase"

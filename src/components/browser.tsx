@@ -13,6 +13,7 @@ import {
 } from '@/lib/drafts';
 import { ANNOUNCE_MS, announceStep, spokenElapsed, useElapsed } from '@/lib/elapsed';
 import { frameNumber, frameView, heldState } from '@/lib/frame-view';
+import { keyLapse } from '@/lib/key-lapse';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
 import { columns, editCount, neighbour, tree, type Direction } from '@/lib/miller';
 import { useFrames, type Clock } from '@/lib/use-frames';
@@ -178,6 +179,22 @@ export function Browser() {
   const demo = read === 'ready' && own.length === 0 && !hasKey;
 
   const rows = useMemo(() => (demo ? DEMO_NODES : own), [demo, own]);
+
+  /**
+   * The sheet kept its frames and the server lost the key, issue #17. The
+   * server holds a key in the memory of the process only, so every restart
+   * drops it while the cookie and the rows stay. The rule and the words are
+   * `src/lib/key-lapse.ts`.
+   *
+   * It counts `own` and never `rows`. `rows` is the demo tree for a visitor
+   * with no frames, and this note must never reach a first visit. Demo mode is
+   * `own.length === 0 && !hasKey`, so a count of `own` above zero excludes it
+   * by construction and no second guard is needed.
+   *
+   * Like `demo` it is derived and never stored, so it goes when a key is
+   * accepted, in the same beat as the demo tree and the panel phase.
+   */
+  const lapse = keyLapse(read, own.length, hasKey);
 
   const t = useMemo(
     () => tree(Object.fromEntries(rows.map((n) => [n.id, n.parent_id]))),
@@ -400,7 +417,9 @@ export function Browser() {
         {/* The panel mounts only once the read has answered. It seeds its
             phase from `held` at mount and never asks again, so a guess here
             would stand for the life of the page. */}
-        {read === 'ready' && <KeyPanel held={hasKey} onAccepted={accepted} />}
+        {read === 'ready' && (
+          <KeyPanel held={hasKey} lapse={lapse} onAccepted={accepted} />
+        )}
 
         {/* The banner says whose frames these are, before the visitor asks. It
             carries no heading level: the page has no h1 yet, and slice 9 owns

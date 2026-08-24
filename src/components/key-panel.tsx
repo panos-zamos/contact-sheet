@@ -265,10 +265,18 @@ export function KeyPanel({ held, lapse, onAccepted }: KeyPanelProps) {
             it. So nothing ever arrives in a region here. A region that is
             mounted with words already in it announces nothing in some readers,
             and this panel already holds two of them, which must not nest.
+
+            It is drawn in the quiet rule and the dim label, which is what the
+            failure block below uses for everything that is not a rejection.
+            The accent means "act here" — the Generate button and the ring on
+            the selected frame. A visitor who pastes a wrong key would meet two
+            accent blocks around one field, and neither would win. This note
+            explains and reassures. The rejection under the field is the one
+            that demands a new answer, so it keeps the colour.
           */}
           {lapse && (
-            <div className="flex max-w-md flex-col gap-1.5 border-l-2 border-accent pl-3">
-              <Label tone="text-accent">{lapse.label}</Label>
+            <div className="flex max-w-md flex-col gap-1.5 border-l-2 border-line2 pl-3">
+              <Label tone="text-dim">{lapse.label}</Label>
               <p className="text-sm leading-relaxed text-text">{lapse.message}</p>
               <p className="text-xs leading-relaxed text-faint">{lapse.hint}</p>
             </div>

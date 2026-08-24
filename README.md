@@ -307,8 +307,15 @@ attempts, and four were refused. The findings changed the interface:
 ## What is not built, and why
 
 The reference-image slot of the brief was cut on the first day, as the least
-visible feature per hour spent. The minimap was cut on the last day, as above.
-Both are named in `mvp.md` and neither is hidden as a gap for the reader to find.
+visible feature per hour spent. It is named in `mvp.md` and it is not hidden as
+a gap for the reader to find.
+
+The minimap was cut on the last day, as above, and it is built now. Panos used
+the deployed site on 2026-08-24 and found the hole the cut left: `last made`
+takes a visitor to the last row in creation order, which is a root after
+`Start a new frame`, and nothing reached the far right of a sheet. The map
+answers both needs at once, because a dot a visitor can see is a dot they can
+press. [#7](https://github.com/panos-zamos/contact-sheet/issues/7).
 
 Beyond that, **13 of the 28 issues were opened between 21:21 and 21:45 on the
 Sunday evening**. Panos used the deployed site and wrote down what he wanted, and

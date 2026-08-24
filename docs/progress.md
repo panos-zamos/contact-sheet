@@ -521,6 +521,88 @@ containers were untouched, at 39 and 47 hours of uptime.
 
 ---
 
+### 2026-08-24 — the whole-tree map
+
+Issue [#7](https://github.com/panos-zamos/contact-sheet/issues/7), which absorbed
+[#31](https://github.com/panos-zamos/contact-sheet/issues/31). Cut at 18:00 on
+the Sunday and reopened a day later, because the site proved the hole the cut
+left. Panos: *"I want to be able to jump to the youngest, to the far right, not
+to the one that was last generated but is actually at the root."*
+
+`last made` (issue #21) takes a visitor to the last row in creation order, and
+after `Start a new frame` that row is a root. The five-column window shows five
+generations around one selection. Neither reaches the far right of a sheet, and
+neither shows the shape of the whole thing. A map answers both, because a dot a
+visitor can see is a dot they can press.
+
+| File | What changed |
+|---|---|
+| `src/lib/minimap.ts` | New. The geometry, the fit rule, the arrow rule and the words. 42 cases |
+| `src/components/minimap.tsx` | New. The closed panel and the open map |
+| `src/components/browser.tsx` | The panel is mounted, and a dot selects through `select` |
+| `src/app/globals.css` | `--dot-dim` raised in both palettes, `--scrim` added, and the map rules |
+| `tests/minimap.test.ts` | New |
+
+#### The size comes from the packing, not from a number
+
+A 4px dot can never be a 24px target, so the map has to open. The rule is short,
+and it holds in both axes at once:
+
+1. Two dots in different generations sit at different x, one `colGap` apart or
+   more.
+2. Two dots in one generation own disjoint, ordered bands of leaf slots, because
+   that is what `assign` guarantees. They are one `rowGap` apart or more.
+
+So holding both gaps at or above 24 is the whole of WCAG 2.5.8 here. `fit` takes
+the room the window gives, grows the gaps into it up to a 44px cap, and never
+goes under 24. Where 24 does not fit the box scrolls and the dots keep their
+target — a map that shrank them would ship overlapping controls.
+
+Measured in Chrome against a production build: 24 by 24 CSS pixels for every
+dot, a smallest centre-to-centre distance of 44px at seven frames and at thirty,
+and no pair under 24 anywhere. At 1440x932 the map holds 33 leaves without
+scrolling and starts to scroll at 34, where the smallest gap is exactly 24.
+
+#### `--dot-dim` failed WCAG 1.4.11 in both palettes
+
+The dim dots are the frames the five columns cannot reach, which is the reason
+this issue exists, so they are not decoration. `#4b443e` read 2.06 on the dark
+`--ground` and `#a9a094` read 2.35 on the light one. Both are under the 3:1 that
+a graphical object needs, and in the open map every dot is a control as well.
+The two values are `#6d6660` and `#8a8175` now, which read 3.48 and 3.49 on
+`--ground`, 3.41 and 3.25 on `--panel`, and 3.19 and 3.83 on `--raised`. Both
+keep the channel steps of the old value, so the hue does not move, and both stay
+under `--faint`.
+
+#### The map is a modal dialog, and the reason is measurable
+
+Every column keeps one tab stop, and the map floats over the strip. Without a
+trap, Tab can put the focus on a card the map hides completely, which fails WCAG
+2.4.11. axe has no rule for it and Lighthouse does not read it. The map is
+`role="dialog"` with `aria-modal="true"`, two tab stops and a wrap, Escape
+closes it and the focus goes back to the panel. Nothing is hidden with
+`aria-hidden`, which would trip `aria-hidden-focus` with the focus inside.
+
+#### The focus ring on a dot is `:focus` and not `:focus-visible`
+
+A pointer press on the panel opens the map and puts the focus on a dot by
+script. Measured in Chrome: `:focus-visible` does **not** match there, so the
+ring would not have been drawn on the pointer path at all. It matches on the
+keyboard path. `:focus` draws in both, and a dot is reachable only while a modal
+map is open. Counted in painted pixels around the focused dot: 308 accent pixels
+in dark and 315 in light, against 0 around an unfocused one.
+
+#### Found beside the slice
+
+`scroll-padding` on the scrolling box. The scrollport clips at its padding box,
+and `focus()` scrolls with `nearest`, which stops the moment the 24px target is
+visible and leaves the ring half outside. At 34 and 35 leaves — the two
+densities where the content overflows by less than the ring needs — the ring had
+2px and 0px of room. It has 4px at every density now. Same defect as slice 4 and
+issue #21, in a third place.
+
+---
+
 ### 2026-08-23 — slice 10, the README and the write-up
 
 Issue [#10](https://github.com/panos-zamos/contact-sheet/issues/10). The root

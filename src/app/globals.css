@@ -51,8 +51,22 @@
   --dark-accent: #e8913a;
   --dark-on-accent: #14100c;
   --dark-check-stored: #7aa25e; /* the Stored check mark */
-  --dark-dot-dim: #4b443e; /* dim minimap dots and edges */
+  /* The dim map dots and edges. Raised from #4b443e on 2026-08-24, issue #7.
+     The old value read 2.06 on --ground, 2.01 on --panel and 1.88 on --raised.
+     WCAG 1.4.11 asks 3:1 of a graphical object a visitor needs to understand
+     the content, and the open map makes every dot a control, which needs 3:1
+     as a control too. The dim dots are the frames the five columns cannot
+     reach, which is the whole reason issue #7 exists, so they are not
+     decoration. This value keeps the channel steps of the old one, so the hue
+     does not move, and it reads 3.48 on --ground, 3.41 on --panel and 3.19 on
+     --raised. It stays under --faint at 5.19, so the ladder --text > --dim >
+     --faint > --dot-dim survives. */
+  --dark-dot-dim: #6d6660;
   --dark-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
+  /* Behind the open map, issue #7. The map is a modal dialog, so the page
+     under it must read as out of reach. It is not a text ground and nothing
+     draws on it, so it carries no contrast rule. */
+  --dark-scrim: rgba(0, 0, 0, 0.62);
 
   /* The light values. */
   --light-ground: #f7f4ee;
@@ -78,8 +92,14 @@
      band above the columns. It reads 4.29 on --panel, so a component that puts
      this colour on --panel has to raise the value first. */
   --light-check-stored: #4c7a3d;
-  --light-dot-dim: #a9a094;
+  /* The same defect the other way round, and the same fix. #a9a094 read 2.35
+     on --ground, 2.19 on --panel and 2.58 on --raised. A light ground needs a
+     DARKER graphic, so this value goes down where the dark one went up, and it
+     keeps the channel steps of the old one. It reads 3.49 on --ground, 3.25 on
+     --panel and 3.83 on --raised, and it stays lighter than --faint at 5.07. */
+  --light-dot-dim: #8a8175;
   --light-shadow: 0 1px 2px rgba(28, 25, 22, 0.06);
+  --light-scrim: rgba(28, 25, 22, 0.34);
 }
 
 /* Arm 1. The dark palette, which is what this app draws unless a system
@@ -100,6 +120,7 @@
   --check-stored: var(--dark-check-stored);
   --dot-dim: var(--dark-dot-dim);
   --shadow: var(--dark-shadow);
+  --scrim: var(--dark-scrim);
   /* Which glyph the palette switch draws. It travels with the colours, in all
      three arms, so the glyph can never disagree with the ground under it. See
      .theme-switch in the components layer. */
@@ -126,6 +147,7 @@
     --check-stored: var(--light-check-stored);
     --dot-dim: var(--light-dot-dim);
     --shadow: var(--light-shadow);
+    --scrim: var(--light-scrim);
     --glyph-moon: none;
     --glyph-sun: block;
   }
@@ -149,6 +171,7 @@
   --check-stored: var(--light-check-stored);
   --dot-dim: var(--light-dot-dim);
   --shadow: var(--light-shadow);
+  --scrim: var(--light-scrim);
   --glyph-moon: none;
   --glyph-sun: block;
 }
@@ -903,4 +926,235 @@
   .demo-more p + p {
     color: var(--text);
   }
+
+  /*
+    The whole-tree map, issue #7.
+
+    It is fixed and not in the flow, for the same reason `.build-badge` is: the
+    page is one `h-dvh` column, and a block in the flow would take height from
+    the strip. Issue #23 won 90.5px of first-tile offset and this must not move
+    it by a pixel.
+
+    THE CORNER, AND THE SCROLLBAR IT SHARES
+
+    The strip scrolls sideways below 1440, and its scrollbar runs along the
+    bottom edge of the window — the same corner this panel lands in. The 22px
+    inset clears it. Measured in a real Chrome window on 2026-08-24, and not in
+    a headless one, which draws no scrollbar at all: the bar is 15px tall at
+    1280 and at 390 and takes no room at 1920 and 1440. `elementFromPoint` at 2,
+    5 and 14 pixels above the bottom edge answers the scrollport and never the
+    panel, at all four widths, and the strip still scrolls sideways.
+
+    THE Z INDEX
+
+    `.build-badge` is fixed at z-index 2 in the opposite corner, and the sticky
+    column heads sit at 1. The panel takes 3, so a column head can never be
+    painted over it. The open map and its scrim take 4, so they cover the badge
+    as well — a modal that another chip sits on top of is not one.
+  */
+  .minimap-dock {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 3;
+  }
+
+  /*
+    The closed panel. It carries no words: the drawing is the label, and the
+    shape of the tree is readable without opening anything.
+
+    The whole panel is one target, which is what lets the dots inside it sit
+    closer than 24px. Pressing it opens the map and selects nothing.
+  */
+  .minimap-shut {
+    display: block;
+    padding: 0;
+    border: 1px solid var(--line2);
+    border-radius: 3px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .minimap-shut:hover {
+    border-color: var(--accent);
+  }
+  /* The same ring as every other control in this app, 2px at 2px offset. The
+     dock is fixed and clips nothing, so the ring has the whole window. */
+  .minimap-shut:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .minimap-svg {
+    display: block;
+  }
+
+  /* The page under a modal dialog must read as out of reach, and a press on it
+     is the way out for a visitor who wants nothing from the map. */
+  .minimap-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: var(--scrim);
+  }
+
+  /*
+    The open map. It grows out of the same corner, and it always covers the
+    closed panel, which stays in the document so the focus has somewhere to
+    return to when Escape closes the map.
+  */
+  .minimap-open {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line2);
+    border-radius: 4px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+  }
+  .minimap-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 34px;
+    padding: 0 6px 0 12px;
+    border-bottom: 1px solid var(--line);
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .minimap-bar p {
+    margin: 0;
+  }
+  .minimap-title {
+    color: var(--accent);
+  }
+  .minimap-count {
+    margin-left: auto;
+  }
+  /* 24px, because Lighthouse reads WCAG 2.5.8 through the axe `target-size`
+     rule at weight 7. See the note on `.to-newest` for what a 13.5px control
+     scored on the deployed audit. */
+  .minimap-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line2);
+    border-radius: 3px;
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .minimap-close:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .minimap-close:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .minimap-close svg {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+  }
+
+  /*
+    The box the dots sit in. It scrolls only when the sheet is denser than the
+    window can hold at 24px between centres, and the dots keep their target
+    either way — a map that shrank them would ship overlapping controls.
+
+    `margin: auto` on the canvas and not `justify-content`. A flex item centred
+    with `justify-content` cannot be scrolled back to its own start once it
+    overflows, which is a known defect of that pair and would hide the roots of
+    a wide tree.
+  */
+  .minimap-field {
+    display: flex;
+    width: var(--map-box-w);
+    height: var(--map-box-h);
+    overflow: auto;
+    /* The scrollport clips at its padding box, so it clips the focus ring of a
+       dot at either end of the box. `focus()` scrolls with `nearest`, which
+       stops the moment the 24px target is visible and leaves the 2px ring at
+       2px offset half outside. Measured in Chrome on 2026-08-24 at 34 and 35
+       leaves, which are the two densities where the content overflows by less
+       than the ring needs: 2px and 0px of room before this line, 4px after it.
+       Same defect as slice 4 and issue #21, in a third place. */
+    scroll-padding: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line2) var(--panel);
+  }
+  .minimap-canvas {
+    position: relative;
+    flex: none;
+    margin: auto;
+  }
+  /* The list of dots lies over the drawing. `position: absolute` and never
+     `display: contents`, which browsers have dropped from the accessibility
+     tree before and which would take the list role with it. It lets a press
+     through everywhere except on a dot. */
+  .minimap-dots {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /*
+    One dot, one control. The circle under it is drawn by the SVG and this
+    button carries the target, the name and the ring.
+
+    24 by 24 in real CSS pixels, and never a `<rect>` inside a scaled viewBox,
+    which is not the same thing and is how a target-size gate gets missed. The
+    fit rule in src/lib/minimap.ts keeps the centres at least 24px apart, so no
+    two of these boxes ever overlap.
+  */
+  .minimap-dot {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: transparent;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .minimap-dot:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  /*
+    `:focus` and not `:focus-visible`. The map opens with the focus put on a dot
+    by script, and Chrome does not match `:focus-visible` on a programmatic
+    focus that follows a pointer press. A dot is reachable only while the map is
+    open, and the map is modal, so a ring that is always drawn on the focused
+    dot costs a pointer visitor nothing and is the only thing a keyboard visitor
+    has to go on. Measured in Chrome on 2026-08-24 — see the trace.
+  */
+  .minimap-dot:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* What the map does, for everybody who can see it. The keys are announced on
+     the controls themselves with `aria-keyshortcuts`. */
+  .minimap-note {
+    height: 30px;
+    margin: 0;
+    padding: 0 12px;
+    color: var(--faint);
+    font-size: 10.5px;
+    line-height: 30px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
 }

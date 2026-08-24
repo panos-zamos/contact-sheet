@@ -7,6 +7,7 @@ import {
 import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
 import { KeyRow } from '@/components/key-row';
+import { Minimap } from '@/components/minimap';
 import { DEMO_NODES, DEMO_START } from '@/lib/demo-tree';
 import { draftKey, draftOf, writeDraft, type Drafts } from '@/lib/drafts';
 import { ANNOUNCE_MS, announceStep, spokenElapsed, useElapsed } from '@/lib/elapsed';
@@ -18,6 +19,7 @@ import {
 } from '@/lib/handoff';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
 import { columns, editCount, neighbour, tree, type Direction } from '@/lib/miller';
+import { mapShows } from '@/lib/minimap';
 import { NEWEST_KEY, newestFrame, quickTarget } from '@/lib/quick-nav';
 import { useFrames, type Clock } from '@/lib/use-frames';
 import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
@@ -447,6 +449,26 @@ export function Browser() {
     select(jump, false);
   }, [jump, select]);
 
+  /**
+   * A dot in the whole-tree map, issue #7.
+   *
+   * It goes through `select` like every other move, so the tab stop follows the
+   * selection and the `[selectedId]` effect brings the new column into view and
+   * puts the focus on the card. That is where a visitor must land — the map has
+   * closed by the time this runs, and the top of the document is nowhere.
+   *
+   * Pressing the dot the visitor is already on is the one case `select` cannot
+   * serve. It changes no state, so no effect runs, and the focus would fall to
+   * the body with the map that held it. The card takes it here instead.
+   */
+  const fromMap = useCallback((id: string) => {
+    if (id === selectedId) {
+      selectedCard.current?.focus({ preventScroll: true });
+      return;
+    }
+    select(id, false);
+  }, [select, selectedId]);
+
   useEffect(() => {
     // The card first, then the block. The block is about 150px under a 544px
     // tile, so `nearest` on the card alone can leave the form below the fold.
@@ -834,6 +856,24 @@ export function Browser() {
             })}
           </div>
         </div>
+      )}
+
+      {/* The whole-tree map, issue #7. It is fixed in the bottom-right corner,
+          so it costs the columns no height and no width — issue #23 won 90.5px
+          of first-tile offset and this must not move it.
+
+          It is drawn from two frames up. One frame is a map of itself: it would
+          open on one dot and select the frame the visitor is already on. The
+          rule is `mapShows` in src/lib/minimap.ts, so the panel and the tests
+          read the same predicate. */}
+      {read === 'ready' && view && selected && mapShows(rows.length) && (
+        <Minimap
+          t={t}
+          numbers={numbers}
+          path={view.path}
+          selectedId={selected.id}
+          onPick={fromMap}
+        />
       )}
     </main>
   );

@@ -148,7 +148,7 @@ nine tests. All nine are met. The measurements are in
 | 5 | A moderated prompt gives a neutral card, not an error | Met on the deployed site, against a real refusal. `Content Moderated` is proved against a fixture only — see below |
 | 6 | A page reload restores the tree, generating frames included | Met on the deployed site |
 | 7 | Demo mode works with no key | Met on the deployed site |
-| 8 | Lighthouse accessibility 95, and full keyboard operation | Met. Lighthouse scores **100** on the deployed site, and axe-core reports zero violations |
+| 8 | Lighthouse accessibility 95, and full keyboard operation | Met on the deployed site. Lighthouse scores **100** there, axe-core reports zero violations, and the owner drove the sheet with the four arrows, Tab, Space and Escape |
 | 9 | Live at an HTTPS URL, named in the README | Met |
 
 The page carries its own build identity in the top corner and in a `build` meta

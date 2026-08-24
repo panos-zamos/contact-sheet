@@ -1,5 +1,11 @@
 # Contact Sheet — MVP spec
 
+> **What this file is.** The brief, written before the build. The block quotes
+> inside it are corrections measured against the real API during the build, and
+> each one is dated. It is not maintained as a description of the code — for
+> that, read [`docs/README.md`](docs/README.md) and
+> [`docs/architecture.md`](docs/architecture.md).
+
 A workspace for image generation where **no version is ever lost**.
 
 The name is the method. A contact sheet is the photographer's print of every frame

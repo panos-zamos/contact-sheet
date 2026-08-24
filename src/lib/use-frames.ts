@@ -10,7 +10,7 @@ import { TERMINAL, type NodeRow, type NodeStatus } from './node';
  * to hide a change to it. One `EventSource` per frame that is not terminal.
  * That is a requirement and not a nicety: `GET /api/nodes` starts no worker, so
  * a frame that nobody opens a stream for sits at `Pending` for ever after a
- * reload. See `docs/flows.md` section 5.
+ * reload. See `docs/architecture.md` section 6.1.
  */
 
 /** What the stream adds to the row it opens with. */

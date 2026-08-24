@@ -2,7 +2,7 @@
 
 The source of truth is `src/lib/db.ts`. This document describes that file, and
 it marks the three places where the code has moved past spec section 7. See
-[README.md](README.md) for what is built and what is not.
+[README.md](README.md) for the component map.
 
 Everything lives in one SQLite file, `data/contact-sheet.sqlite`, in WAL mode
 with foreign keys on. Image bytes live beside it in `data/images/`, never inside
@@ -23,13 +23,13 @@ erDiagram
     SESSION {
         TEXT id PK "cookie value, unguessable"
         INTEGER created_at
-        INTEGER last_seen_at "drives the 24 hour eviction"
+        INTEGER last_seen_at "written on every read"
     }
     NODE {
         TEXT id PK
         TEXT session_id FK
         TEXT parent_id FK "null for a root"
-        TEXT ref_image_id FK "planned, nothing writes it"
+        TEXT ref_image_id FK "no code writes it"
         TEXT prompt "what the visitor typed"
         TEXT effective_prompt "what the model actually ran"
         INTEGER upsample "0 or 1"
@@ -228,8 +228,8 @@ poller stores the value as it arrives. On `flux-2-pro` today that means no bar,
 and the day the vendor turns the field on the bar appears with no new code.
 
 When there is no number, the card shows the state in words and the elapsed time.
-The elapsed time is a real number the app owns. See
-[frontend-primer.md](frontend-primer.md) section 5 for how it is counted.
+The elapsed time is a real number the app owns, anchored from the server clock in
+`src/lib/elapsed.ts` so a reload does not restart it.
 
 ---
 

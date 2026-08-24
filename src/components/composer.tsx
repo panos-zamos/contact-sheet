@@ -12,7 +12,7 @@ import type { NodeRow } from '@/lib/node';
   The composer of design/miller-columns.html, and the two actions beside it.
 
   One endpoint serves all three ways to make a frame. Only the body differs.
-  See docs/flows.md section 4:
+  See docs/architecture.md section 7.2:
 
     Generate           prompt: typed          parentId: the selection  → a child
     Start a new frame  prompt: typed          parentId: none           → a root

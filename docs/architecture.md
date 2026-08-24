@@ -1,7 +1,8 @@
 # Architecture
 
-Read [README.md](README.md) first for what exists and what does not. This
-document explains how the parts fit and why they are shaped the way they are.
+How the parts fit, why the shape is what it is, and what happens on each path a
+request can take. [README.md](README.md) is the component map. The product brief
+is [`../mvp.md`](../mvp.md).
 
 ---
 
@@ -14,15 +15,7 @@ submit, the polling, the download of the finished bytes, and the storage. The
 browser learns what happened over a server-sent event stream, and it draws every
 image from our own `/i/{imageId}` route.
 
-Three constraints forced that shape, and section 3 below traces each one.
-
-> **ℹ️ Frontend note — what "a Next.js process" means**
->
-> Next.js is both a web server and a build tool for the browser code. One
-> `node` process serves the HTML, runs your server code, and serves the
-> JavaScript bundle that the browser then runs. There is no Apache or nginx in
-> front of it during development, and no separate PHP-FPM style worker pool. In
-> production a reverse proxy sits in front, and it only forwards requests.
+Three constraints forced that shape, and section 3 traces each one.
 
 ---
 
@@ -30,20 +23,19 @@ Three constraints forced that shape, and section 3 below traces each one.
 
 ```mermaid
 flowchart TB
-    subgraph browser["The browser — mostly planned"]
-        sheet["The sheet<br/>tree of frames"]
-        stage["The stage<br/>selected image"]
-        bar["The bar<br/>prompt and generate"]
-        elapsed["useElapsed<br/>src/lib/elapsed.ts"]
+    subgraph browser["The browser"]
+        sheet["The column browser<br/>components/browser.tsx"]
+        composer["The composer<br/>components/composer.tsx"]
+        map["The map<br/>components/minimap.tsx"]
+        frames["useFrames<br/>lib/use-frames.ts"]
     end
 
-    subgraph server["The Next.js server — built"]
+    subgraph server["The Next.js server"]
         subgraph routes["Route handlers"]
             rkey["POST /api/session/key"]
             rnodes["POST /api/nodes<br/>GET /api/nodes"]
             rstream["GET /api/nodes/:id/stream"]
             rimg["GET /i/:imageId"]
-            rup["POST /api/uploads"]
         end
         subgraph lib["src/lib"]
             session["session.ts<br/>cookie plus key map"]
@@ -63,12 +55,12 @@ flowchart TB
     vendor["api.bfl.ai<br/>Black Forest Labs"]
     delivery["delivery.*.bfl.ai<br/>signed URL, 10 minute life"]
 
-    sheet --> rnodes
-    sheet --> rstream
+    sheet --> frames
+    composer --> rnodes
+    map --> sheet
+    frames --> rnodes
+    frames --> rstream
     sheet --> rimg
-    stage --> rimg
-    bar --> rnodes
-    rstream -.->|"elapsedMs anchor"| elapsed
 
     rkey --> session
     rkey --> bfl
@@ -88,19 +80,7 @@ flowchart TB
 
     bfl -->|"POST, then poll"| vendor
     bfl -->|"fetch the bytes once"| delivery
-
-    classDef planned stroke-dasharray: 6 4,color:#888
-    class sheet,stage,bar,rup planned
 ```
-
-Dashed outline means planned. Everything else exists today.
-
-> **ℹ️ Frontend note — reading the diagram**
->
-> `src/lib/*` is ordinary server-side TypeScript. It is the same kind of code
-> you would write in PHP behind a controller. `src/app/**/route.ts` files are
-> the controllers. The three dashed boxes at the top are React components that
-> nobody has written yet.
 
 ---
 
@@ -109,51 +89,39 @@ Dashed outline means planned. Everything else exists today.
 ### 3.1 The result URL dies in ten minutes
 
 Black Forest Labs returns the finished image as a signed URL under
-`delivery.*.bfl.ai`. It expires after ten minutes, it sends no CORS header, and
-the vendor states that it is not meant for end users.
-
-A tree of images whose sources expire in ten minutes is a wall of broken images
-at minute eleven. So the rule is absolute:
+`delivery.*.bfl.ai`. It expires after ten minutes, sends no CORS header, and is
+not meant for end users. A tree of images whose sources expire that fast is a
+wall of broken images at minute eleven. So the rule is absolute:
 
 > The moment a task reaches `Ready`, the server downloads the bytes, writes them
 > to disk, and returns an identifier for its own route. The delivery URL never
 > reaches the browser.
 
-`src/lib/poller.ts:154-165` does this inside the poll, before it marks the node
-finished. `src/lib/store.ts:42` writes the file **before** the database row, so
-a row can never point at a file that is missing.
+`poller.ts` does this inside the poll, before it marks the node finished.
+`store.ts` writes the file **before** the database row, so a row can never point
+at a file that is missing.
 
-This one constraint also rules out Vercel. A serverless filesystem does not
-survive the request, and both the SQLite file and the image directory must.
+The download has to happen on the server for a second reason. A browser refuses a
+cross-origin response that carries no permission header, so browser code could not
+read those bytes even while the URL is alive.
 
-> **ℹ️ Frontend note — CORS**
->
-> A browser refuses to read a response from another origin unless that origin
-> sends a header giving permission. The delivery URL sends no such header, so
-> browser code could not read those bytes even while the URL is alive. Server
-> code has no such restriction, which is a second reason the download belongs
-> on the server.
+This constraint also rules out a serverless host. The filesystem must survive the
+request, because both the SQLite file and the image directory live on it.
 
 ### 3.2 A generation takes time and can fail in five ways
 
 The vendor API is asynchronous. A `POST` returns a `polling_url`, and the result
-arrives later or never. The status field is a state machine, and two of its
-terminal states are moderation, which are ordinary events and not errors.
-
-See [data-model.md](data-model.md) for the full state machine.
-
-The consequence for the architecture: some component must keep asking. That
-component is a **worker**, it lives on the server, and there is exactly one per
-unfinished node.
+arrives later or never. Two of the terminal states are moderation, which are
+ordinary events and not errors — [data-model.md](data-model.md) has the full
+machine. So some component must keep asking. That component is a **worker**, it
+lives on the server, and there is exactly one per unfinished node.
 
 ### 3.3 An edit is a generation with parents
 
 FLUX.2 uses one endpoint for both. `POST /v1/flux-2-pro` with a prompt makes an
-image. The same endpoint with `input_image` set edits one.
-
-So there is no "generate" type and no "edit" type in this codebase. There is one
-`node` table, and a node has zero or one parent. The tree is `node.parent_id`,
-and nothing is ever deleted.
+image, and the same endpoint with `input_image` set edits one. So there is no
+"generate" type and no "edit" type here. There is one `node` table, a node has
+zero or one parent, the tree is `node.parent_id`, and nothing is ever deleted.
 
 ---
 
@@ -164,9 +132,9 @@ and nothing is ever deleted.
 ### 4.1 One worker owns both phases
 
 A node with no `polling_url` has not reached the vendor yet, so the worker
-submits it. A node with one is polled. The same worker does both, because both
-phases share the key lookup, the concurrency ceiling, the back-off rules and the
-give-up clock.
+submits it. A node with one is polled. One worker does both, because both phases
+share the key lookup, the concurrency ceiling, the back-off and the give-up
+clock.
 
 ```mermaid
 stateDiagram-v2
@@ -190,40 +158,39 @@ stateDiagram-v2
 ### 4.2 The 429 asymmetry
 
 This is the most important rule in the file, and it is easy to get backwards.
-The vendor states both halves:
+The vendor states both halves.
 
 | Where the 429 arrives | What it means | What the worker does |
 |---|---|---|
 | On the submit | No task was created | Send the same body again |
 | On the poll | The task is running and is queued | Never resubmit. Poll again later |
 
-A resubmit after a 429 on a poll pays for a second render of the same frame.
-`pollOnce` therefore never calls `create`, and the two paths reach the same
-back-off through different doors. [flows.md](flows.md) draws this.
+A resubmit after a 429 on a poll pays for a second render of the same frame. The
+worker separates the two by one test: a node with no `polling_url` is submitted,
+a node with one is polled, and `pollOnce` never calls `create`.
+
+Concurrency is counted per key across a whole organisation. A visitor's key can
+be at the ceiling because of work this app cannot see, so a full queue must never
+destroy a version.
 
 ### 4.3 A transient failure is not an outcome
 
-Spec section 8 states the rule: a full queue must never destroy a version. The
-worker keeps the frame on the sheet as `Pending`, writes the reason into
+`mvp.md` section 8 states the rule: a full queue must never destroy a version.
+The worker keeps the frame on the sheet as `Pending`, writes the reason into
 `error_detail`, and tries again for ten minutes. Only a final answer from the
 vendor — a 400, a moderation status, or `Error` — ends a frame.
 
-The `error_detail` column therefore has two meanings, and the status tells them
-apart. On an unfinished node it is the transient reason the frame is waiting.
-On a finished node it is the reason the frame failed. `pollOnce` clears the
-stale value as soon as the vendor answers.
+`error_detail` therefore has two meanings, and the status tells them apart. On an
+unfinished node it is why the frame waits. On a finished node it is why the frame
+failed. `pollOnce` clears the stale value as soon as the vendor answers.
 
-### 4.4 Two counters that were wrong once
+### 4.4 Two counters that look right and are not
 
-Both were repaired on 2026-08-22, and both are worth knowing because the naive
-version looks right:
-
-1. **The give-up clock measures the worker run, not the age of the frame.** If
-   it measured the age, a frame resumed after a container restart would fail on
-   its first tick, before it was ever sent.
+1. **The give-up clock measures the worker run, not the age of the frame.** A
+   frame resumed after a restart would otherwise fail on its first tick.
 2. **The concurrency counter counts requests at the vendor, not workers alive.**
-   A worker sleeps between requests. Counting workers would stall every one of
-   them as soon as the twenty-fifth frame appeared, and none could finish.
+   A worker sleeps between requests, so counting workers would stall all of them
+   as soon as the twenty-fifth frame appeared.
 
 ### 4.5 The registry lives on `globalThis`
 
@@ -232,43 +199,60 @@ const holder = globalThis as unknown as { __csPoll?: Registry };
 const reg = holder.__csPoll ?? (holder.__csPoll = { handles: new Map(), inFlight: 0 });
 ```
 
-The same pattern holds the database handle (`db.ts:90`) and the key map
-(`session.ts:10`).
+The same pattern holds the database handle in `db.ts` and the key map in
+`session.ts`.
 
-> **ℹ️ Frontend note — why `globalThis`**
->
-> In development, Next.js reloads a changed module without restarting the
-> process. A value held in a normal module variable is created again on every
-> reload, so a second database connection opens and the first one leaks. A
-> running worker would be orphaned the same way. `globalThis` is the one object
-> that survives a module reload, so anything that must exist once per process
-> is attached to it. This has no equivalent in PHP, where every request starts
-> from nothing.
+In development, Next.js reloads a changed module without restarting the process.
+A value in a normal module variable is created again on every reload, so a second
+database connection opens and a running worker is orphaned. `globalThis` is the
+one object that survives the reload.
 
 ---
 
 ## 5. Where the API key lives
 
-The visitor brings their own key. The key is:
-
-- posted once to `POST /api/session/key`
-- proved with `GET /v1/credits` before it is accepted
-- held in a `Map` keyed by session id, in the process memory
-- never written to SQLite, never written to a log, never sent to the browser
+The visitor brings their own key. It is posted once to `POST /api/session/key`,
+proved with `GET /v1/credits` before it is accepted, and held in a `Map` keyed by
+session id in the process memory. It is never written to SQLite, never written to
+a log, and never sent to the browser.
 
 A container restart drops every key. The visitor enters it again, and
-`resumeSession` restarts every unfinished frame. Nothing is lost except the
-wait. That trade is deliberate — a key on disk is a key in a backup.
+`resumeSession` restarts every unfinished frame. Nothing is lost except the wait.
+That trade is deliberate — a key on disk is a key in a backup.
 
 The session itself is an `httpOnly` cookie holding an unguessable id. It is not
 an account, and it has no password.
 
-> **ℹ️ Frontend note — `httpOnly`**
->
-> A cookie marked `httpOnly` is sent with every request to the server, and
-> JavaScript in the page cannot read it. That removes a whole class of theft
-> through injected script. The browser attaches it automatically, so no
-> frontend code ever handles a session id.
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Browser
+    participant Route as POST /api/session/key
+    participant Session as session.ts
+    participant BFL
+    participant Worker
+
+    Browser->>Route: { key }
+    Route->>Session: ensureSession()
+    Note over Session: Sets an httpOnly cookie<br/>if the visitor has none
+    Route->>BFL: GET /v1/credits with x-key
+    alt the key is rejected
+        BFL-->>Route: 401
+        Route-->>Browser: 401 "That key was not accepted."
+    else the vendor is unreachable
+        BFL-->>Route: 5xx or network failure
+        Route-->>Browser: 502 "Could not reach Black Forest Labs."
+    else the key works
+        BFL-->>Route: { credits }
+        Route->>Session: setKey(sessionId, key)
+        Note over Session: In a Map in process memory.<br/>Never in SQLite, never in a log
+        Route->>Worker: resumeSession(sessionId)
+        Route-->>Browser: { credits, resumed }
+    end
+```
+
+The key is checked before it is stored. A key that fails `GET /v1/credits` never
+enters the map.
 
 ---
 
@@ -276,38 +260,151 @@ an account, and it has no password.
 
 `GET /api/nodes/{id}/stream` is server-sent events, not a WebSocket.
 
-The route sends the current node row first, under the event name `state`. A
-client that reconnects must not have to wait for the next change. If the node is
-already terminal, the route closes immediately. Otherwise it attaches a listener
-to the worker and forwards `status`, `done` and `failed` events.
-
-A comment line every 20 seconds stops an idle proxy closing a long generation.
-
-> **ℹ️ Frontend note — server-sent events**
->
-> An SSE response is one long-lived HTTP response that the server keeps writing
-> to. The browser API is `new EventSource(url)`, and it reconnects on its own if
-> the connection drops. It is one-way, server to browser, which is all this app
-> needs. A WebSocket would add a second protocol and a second failure mode for
-> no gain.
+The route sends the current node row first, under the event name `state`, so a
+client that reconnects does not wait for the next change. A terminal node closes
+the route at once. Otherwise it attaches a listener to the worker and forwards
+`status`, `done` and `failed`. A comment line every 20 seconds stops an idle
+proxy closing a long generation.
 
 ### 6.1 A contract the frontend must honour
 
-**`GET /api/nodes` does not start any worker.** It reads rows and returns them.
-
-Workers start in exactly three places:
+**`GET /api/nodes` starts no worker.** It reads rows and returns them. Workers
+start in exactly three places:
 
 1. `POST /api/nodes`, for the frame just created.
 2. `GET /api/nodes/{id}/stream`, for the node being watched.
 3. `resumeSession`, called when a visitor enters their key.
 
 So after a page reload, the sheet must open a stream for every node that is not
-terminal. If it does not, those frames sit at `Pending` and never move, because
-nothing is polling them.
+terminal. If it does not, those frames sit at `Pending` for ever, because nothing
+polls them. `hasKey` in the `GET /api/nodes` response tells the browser whether to
+ask for the key first.
 
 ---
 
-## 7. Module map
+## 7. A generation, end to end
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Browser
+    participant Nodes as POST /api/nodes
+    participant DB
+    participant Worker
+    participant Stream as GET /api/nodes/:id/stream
+    participant BFL
+    participant Delivery as delivery.bfl.ai
+    participant Disk
+    participant Img as GET /i/:imageId
+
+    Browser->>Nodes: { prompt }
+    Nodes->>DB: INSERT node status='Pending'
+    Nodes->>Worker: ensureWorker(row)
+    Nodes-->>Browser: 201 { node }
+    Note over Browser: The frame appears on the sheet<br/>before the vendor knows about it
+
+    Browser->>Stream: EventSource on the new node
+    Stream-->>Browser: event: state — the row as it is now
+
+    Worker->>BFL: POST /v1/flux-2-pro { prompt, disable_pup: true }
+    BFL-->>Worker: { id, polling_url, cost, input_mp, output_mp }
+    Worker->>DB: UPDATE task_id, polling_url, cost_credits, input_mp, output_mp
+    Note over Browser: The price is on the card now,<br/>and the image does not exist yet
+
+    loop every 500 ms
+        Worker->>BFL: GET polling_url
+        BFL-->>Worker: { status: "Pending" }
+        Worker-->>Stream: status event with elapsedMs
+        Stream-->>Browser: event: status
+    end
+
+    Worker->>BFL: GET polling_url
+    BFL-->>Worker: { status: "Ready", result: { sample, prompt, seed } }
+    Worker->>Delivery: GET the signed URL
+    Note over Worker,Delivery: Immediately. The URL dies in ten minutes<br/>and it never reaches the browser
+    Delivery-->>Worker: the bytes
+    Worker->>Disk: write data/images/i_xxx.jpg
+    Worker->>DB: INSERT image row, then UPDATE node to 'Stored'
+    Worker-->>Stream: done event with the full row
+    Stream-->>Browser: event: done, then the stream closes
+
+    Browser->>Img: GET the stored image
+    Img-->>Browser: the bytes, cached for a year
+```
+
+Three details worth holding on to:
+
+1. The node row exists before the vendor knows about it. That is what keeps a
+   frame on the sheet when the submit has to be retried.
+2. `cost`, `input_mp` and `output_mp` arrive with the `POST`, not with the image,
+   so the card shows a price while the frame is still generating.
+3. The file is written before the image row. A row whose file is missing draws a
+   broken frame. A file with no row is only wasted disk.
+
+### 7.1 An edit
+
+An edit is the same path plus one field. `POST /api/nodes` takes a `parentId`,
+and the route checks it before inserting anything: a parent on another sheet
+answers 404, a parent with no image yet answers 409, and a parent whose file is
+gone answers 410. A bad parent must be an answer to the request, not a frame that
+fails a moment later. The worker repeats the check and raises a final failure,
+because no retry can succeed.
+
+The worker reads the parent bytes and sends them as a base64 data URI in
+`input_image`. Measured on 2026-08-21: an inline data URI is accepted. Neither
+URL this app could offer works — `/i/{imageId}` needs a cookie the vendor does
+not have, and the delivery URL dies in ten minutes while a tree stays editable
+for the session. `input_mp` above zero is the vendor's own proof that the parent
+image arrived.
+
+### 7.2 The three ways to make a frame
+
+There is one endpoint. The controls differ only in what they put in the body.
+
+```mermaid
+flowchart TD
+    A[The visitor acts] --> B{Which control}
+
+    B -->|Start a new frame| R["POST /api/nodes<br/>prompt: typed<br/>parentId: null"]
+    B -->|Generate| C["POST /api/nodes<br/>prompt: typed<br/>parentId: the selection"]
+    B -->|Vary this| V["POST /api/nodes<br/>prompt: the selection's own<br/>parentId: the selection's PARENT<br/>seed: none"]
+
+    R --> R2["A new root.<br/>Nothing above it"]
+    C --> C2["A child of the selection.<br/>The selection's image<br/>goes to the model"]
+    V --> V2["A sibling of the selection.<br/>The same prompt at a new seed"]
+```
+
+1. **`Start a new frame` sends what is already typed.** It is the only way to
+   make a root once the sheet holds a frame, because the browser draws five
+   columns around one selection and has no state with nothing selected.
+2. **`Vary this` takes the selection's parent, not the selection.** That is what
+   makes a variation a sibling instead of a child. A vary of a root makes another
+   root.
+3. **`Vary this` sends no seed**, so the server picks one and returns it.
+4. **A variation repeats the run, not the typing.** It sends the frame's own
+   prompt and its `upsample` flag together.
+
+`mvp.md` section 9 defines a variation as "same prompt, new seed" and does not say
+which parent it takes. Sibling is the reading taken here: a variation parented on
+the selection would send the selection's image to the model, which is an edit.
+
+### 7.3 Serving an image
+
+`GET /i/{imageId}` answers 401 with no cookie and 404 when the row or the file is
+missing. An image owned by another session also answers 404 and not 403, because
+a 403 would confirm that the id exists.
+
+The bytes go out with `Cache-Control: private, immutable`, for a year. That is
+safe because the bytes behind an id never change, so the sheet can hold a hundred
+thumbnails without a hundred requests on every redraw.
+
+Demo mode does not use this route. The seven prepared images are committed files
+under `public/demo/`, served with no session and no database row. `imageHref` in
+`src/lib/frame-view.ts` is the only place that knows a demo id from a stored one.
+
+---
+
+## 8. Module map
 
 ```mermaid
 flowchart LR
@@ -334,45 +431,32 @@ flowchart LR
     session --> ids
 ```
 
-`db.ts` is the only module that imports `better-sqlite3`. `bfl.ts` is the only
-module that calls the vendor. Nothing in `src/lib` imports anything from
-`src/app`, so the whole server core can be tested with no HTTP layer, and the
-test suite does exactly that.
+`db.ts` is the only module that imports `better-sqlite3`, and `bfl.ts` is the
+only one that calls the vendor. Nothing in `src/lib` imports from `src/app`, so
+the whole server core is testable with no HTTP layer, and the suite does that.
 
 ---
 
-## 8. Testing
+## 9. Testing
 
-130 cases across nine files, all passing on 2026-08-23.
-
-| File | Cases | Covers |
-|---|---|---|
-| `tests/bfl.test.ts` | 15 | Request shape, the `x-key` header, the data URI, retryable against final failures |
-| `tests/store.test.ts` | 7 | File before row ordering, header size reading, the column migration |
-| `tests/worker.test.ts` | 20 | Both answers to a 429, the ten minute give-up, thirty concurrent frames, resume |
-| `tests/elapsed.test.ts` | 7 | The server anchor and the format |
-| `tests/key-outcome.test.ts` | 21 | Every answer the key panel and the composer can draw |
-| `tests/miller.test.ts` | 27 | The tree, the five-column window, the width rule, the minimap projection |
-| `tests/frame-view.test.ts` | 16 | Which drawn state a row is in, the held states, and the tone guard |
-| `tests/demo-tree.test.ts` | 11 | The prepared tree, its shape, and a file under `public/demo/` for every image id |
-| `tests/image-route.test.ts` | 6 | `GET /i/{imageId}`: the owner gets the bytes, a stranger gets 404, no cookie gets 401 |
+Run `npm test` for the current count. The suite covers the vendor client, the
+image store, the worker, the image route, the demo tree, the tree walk, the
+clock, the key outcome, the frame view, the drafts, the map projection and the
+theme.
 
 `tests/image-route.test.ts` is the only one that drives a route module. It mocks
-`next/headers` so the cookie jar is a value the test sets, which is what lets it
-prove the ownership check without a running server.
+`next/headers`, so the cookie jar is a value the test sets and the ownership
+check is proved with no running server.
 
-The tests mock the global `fetch`, not the `bfl` module. That keeps the request
-body itself under test, which is where the measured API facts live.
+The tests mock the global `fetch` and not the `bfl` module, which keeps the
+request body itself under test. That is where the measured API facts live.
 
-Each run gets a fresh database in a temporary directory, so a test never touches
-the data a development server holds open. Files run one at a time, because
-several tests use the real SQLite file on purpose.
+Each run gets a fresh database in a temporary directory. Files run one at a time,
+because several tests use the real SQLite file on purpose.
 
 ---
 
-## 9. Deployment — planned, nothing built
-
-Spec section 10 describes the target and no code implements it yet:
+## 10. Deployment
 
 ```mermaid
 flowchart LR
@@ -380,44 +464,15 @@ flowchart LR
     caddy --> app["Docker container<br/>next start"]
     app --> vol[/"Mounted volume<br/>SQLite plus images"/]
     app --> bfl["api.bfl.ai"]
-
-    classDef planned stroke-dasharray: 6 4,color:#888
-    class caddy,app,vol planned
 ```
 
-Three things this needs and does not have: a `Dockerfile`, a compose file, and a
-Caddy site block. Images must live on the mounted volume, not in the container
-and not in the database.
+`DATA_DIR` is the one knob. `db.ts` reads it and falls back to `./data`, and
+`IMAGE_DIR` is `DATA_DIR/images`. The container needs one volume and one
+environment variable. Images live on the mounted volume, not in the container and
+not in the database.
 
-`DATA_DIR` is the knob that does it. `db.ts:5` reads it and falls back to
-`./data`, and `IMAGE_DIR` is `DATA_DIR/images`. So the container needs one
-volume and one environment variable, and nothing else about the paths changes.
+`store.ts` marks the image path with `/*turbopackIgnore: true*/`. Without it the
+build traces the whole project into the server output, and the container image
+grows far beyond what it needs to be.
 
-One deployment detail already handled: `store.ts` marks the image path with
-`/*turbopackIgnore: true*/`. Without it the build traces the whole project into
-the server output, which makes the container image far larger than it needs to
-be.
-
----
-
-## 10. Known gaps in the code as written
-
-Small findings, outside what this document was asked to describe:
-
-1. `src/app/i/[imageId]/route.ts:22` justifies the `immutable` cache header with
-   "The id is derived from the content". It is not. The id comes from
-   `randomBytes` in `ids.ts`. The header is still correct, because the bytes
-   behind a given id never change, and the stated reason is wrong.
-2. `/i/{imageId}` requires a session cookie that matches the image owner, and
-   that stays true. **Slice 8 gave demo mode the second path it needed** rather
-   than an exception here: the seven prepared images are committed files under
-   `public/demo/`, which the site serves at its own path with no session and no
-   database row. `imageHref` in `src/lib/frame-view.ts` is the only place that
-   knows a demo image id from a stored one, and `tests/image-route.test.ts`
-   holds this guard shut — no cookie answers 401, and a stranger who holds a
-   session of their own answers 404.
-3. `node.ref_image_id` exists in the schema, and no code writes it. It belongs
-   to the reference-image upload that the weekend scope cut.
-4. Nothing reads `session.last_seen_at`. The 24 hour eviction that spec section
-   4.2 promises the visitor has no implementation, and the banner that states
-   the promise has no implementation either.
+[deployment.md](deployment.md) has the build, the ship and the health check.

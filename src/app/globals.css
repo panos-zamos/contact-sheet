@@ -46,7 +46,7 @@
      the old value, so the hue does not move, and it clears all four dark
      grounds: 5.19 on --ground, 5.08 on --panel, 4.75 on --raised and 4.99 on
      --on-accent. The ladder --text > --dim > --faint survives at 16.70 > 6.92 >
-     5.19. See the slice 9 section of docs/progress.md. */
+     5.19. */
   --dark-faint: #89827a;
   --dark-accent: #e8913a;
   --dark-on-accent: #14100c;

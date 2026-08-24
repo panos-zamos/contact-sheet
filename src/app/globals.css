@@ -163,10 +163,12 @@
     2026-08-24: the first tile of the selected column and the head text of all
     five columns do not move.
 
-      padding-top  14 − 5.25 = 8.75      gap  10 − 5.25 = 4.75
+      padding-top  14 − 5.25 − 4 = 4.75      gap  10 − 5.25 = 4.75
 
     The 5.25 is half of 10.5, because a taller line box grows above and below
-    the words in equal parts. See `.col-head` and `.to-newest`.
+    the words in equal parts. The 4 is the room the head keeps for the focus
+    ring of the control it carries — see the `padding` of `.col-head`, which
+    takes it, and this padding, which pays for it. See `.to-newest` too.
   */
   .col {
     display: flex;
@@ -176,7 +178,7 @@
     height: 100%;
     width: calc(var(--col-w) + 16px);
     margin-inline: -8px;
-    padding: 8.75px 8px 28px;
+    padding: 4.75px 8px 28px;
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
@@ -203,7 +205,13 @@
     z-index: 1;
     flex: none;
     margin: 0;
-    padding-bottom: 4px;
+    /* The head clips, for the ellipsis below, so it clips the focus ring of
+       the control inside it as well. The 4px above matches the 4px that was
+       always below, and a 2px ring at 2px offset needs exactly that. Measured
+       in Chrome on 2026-08-24, at rest and with the head stuck: 0px above
+       before this line and 4px after it, in both states. `.col` pays the 4px
+       back, so the band and every tile stay where they are. */
+    padding: 4px 0;
     background: var(--ground);
     color: var(--faint);
     font-family: var(--font-mono);

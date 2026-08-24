@@ -35,10 +35,13 @@ set -euo pipefail
 
 DAYS="${1:-14}"
 HOST="${DROPLET_HOST:-root@holisticagency.com}"
-LOG=/data/sheet-access.log
+# The current file and every rolled one. Caddy renames a rolled file to
+# sheet-access-<timestamp>.log, so a glob on the whole name misses the
+# history and reports only the days since the last roll.
+LOG='/data/sheet-access*.log'
 
 ssh -o ConnectTimeout=15 "$HOST" \
-  "docker exec a-apps-caddy sh -c 'cat ${LOG}* 2>/dev/null'" \
+  "docker exec a-apps-caddy sh -c \"cat ${LOG} 2>/dev/null\"" \
   | DAYS="$DAYS" python3 -c '
 import json, os, sys
 from collections import Counter, defaultdict
@@ -104,7 +107,7 @@ else:
     print(f"  {total} load{s1} from {nets} network{s2}")
     print()
     print("The last ten:")
-    for when, ip, uri, agent in recent[-10:]:
+    for when, ip, uri, agent in sorted(recent)[-10:]:
         print(f"  {when:%Y-%m-%d %H:%M} {ip:<16} {uri:<6} {agent}")
 
 if robots:

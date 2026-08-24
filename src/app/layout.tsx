@@ -62,17 +62,30 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     `prefers-color-scheme` for a root that carries no attribute, and an
     attribute written here would answer over every system preference.
 
-    There is no `suppressHydrationWarning` here, and that was measured and not
-    assumed. The script below sets the attribute before React hydrates, so the
-    DOM carries a value the server never rendered. React 19.2 keeps the value
-    and says nothing — checked in a development build on 2026-08-24, with a
-    stored palette against the opposite system preference, with the prop and
-    without it. Neither run wrote a word to the console.
+    `suppressHydrationWarning` is on the tag, and it is needed. The script below
+    sets the attribute before React hydrates, so the DOM carries a value the
+    server never rendered, and React 19.2 reports that as a hydration mismatch.
+    The prop covers one level — the attributes and the text of `<html>` itself.
+    The body and everything under it stay checked, which is where a real
+    mismatch would be. This is what next-themes does, for this reason.
+
+    An earlier note here said React reports nothing, and named a measurement as
+    the proof. The note was wrong. That measurement ran on port 3320, which is
+    the production-build port of this project, and a production build of React
+    prints no hydration warning at all, so the clean console proved nothing. The
+    error is reproduced and then cleared on `npm run dev`, with a stored dark
+    palette against a light system. See .agents/trace/trace-2.jsonl.
+
+    A cookie read on the server would remove the mismatch instead of hiding it.
+    It also makes both pages dynamic, and the static prerender is what lets the
+    stylesheet answer before any script runs. That is the whole no-flash design,
+    so the cookie is not worth a development-only console line.
   */
   return (
     <html
       lang="en"
       className={`${archivo.variable} ${plexMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <head>
         {/*

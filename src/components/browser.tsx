@@ -16,7 +16,7 @@ import { frameNumber, frameView, heldState } from '@/lib/frame-view';
 import { keyLapse } from '@/lib/key-lapse';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
 import { columns, editCount, neighbour, tree, type Direction } from '@/lib/miller';
-import { newestFrame, quickTarget } from '@/lib/quick-nav';
+import { NEWEST_KEY, newestFrame, quickTarget } from '@/lib/quick-nav';
 import { useFrames, type Clock } from '@/lib/use-frames';
 import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
 
@@ -617,6 +617,19 @@ export function Browser() {
                       <button
                         type="button"
                         onClick={toNewest}
+                        /* The control answers its own key as well. No card is
+                           an ancestor of this button — the head is a sibling
+                           of the list — so the card handler never sees a press
+                           made here, and `End` would scroll the column to its
+                           end under a control that says it does the opposite.
+                           `aria-keyshortcuts` announces the key at the moment
+                           the focus lands here, so the key has to be true
+                           here. */
+                        onKeyDown={(event) => {
+                          if (event.key !== NEWEST_KEY) return;
+                          event.preventDefault();
+                          toNewest();
+                        }}
                         /* `aria-disabled` and never `disabled`, slice 9. A
                            disabled button leaves the tab order, so a keyboard
                            visitor would meet a control that is there on one

@@ -275,6 +275,11 @@
     border-color: var(--accent);
     color: var(--accent);
   }
+  /* The same ring as a tile carries, 2px at 2px offset. The column clips at
+     its padding box and a stuck head keeps the 8.75px of padding above it —
+     measured in Chrome on 2026-08-24 at four scroll positions, top to bottom.
+     The ring needs 4px, so it is never cut, unlike the tile ring that the
+     `.col` gutter above exists for. */
   .to-newest:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;

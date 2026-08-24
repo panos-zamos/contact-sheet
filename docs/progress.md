@@ -195,6 +195,134 @@ this slice. Two are fixed, and the two in `scripts/deploy.sh` are open — see
 
 ---
 
+### 2026-08-24 — the first screen, and the key form on a page of its own
+
+Issue [#23](https://github.com/panos-zamos/contact-sheet/issues/23). Panos calls
+this the first impression, and the measurement agreed with him. On the deployed
+image at 1920×932 the first tile started **320.5px** down — 34.4% of the screen,
+and 40% of an 800px laptop. The key form was 166.5px of that and the demo banner
+97.5px. **The form was the bigger thief.** A visitor who had not yet decided
+they wanted in was shown the whole of it, privacy paragraph included, above the
+example sheet that is the thing worth showing.
+
+The band draws one row now, at 24px inside 12px of padding, in every state.
+
+| State | Band, before | Band, after |
+|---|---|---|
+| Demo, no key and no frames | 320.5px | **90.5px** |
+| Key held, with frames | 320.5px | **90.5px** |
+| Key lapsed, frames and no key | 320.5px | **90.5px** |
+| Key accepted, with the credits and the frames that poll again | 320.5px | **90.5px** |
+
+Measured in Chrome at 1920×932 and at 1440×800, against a production build. The
+row holds one line at both widths in every state, including the widest one — the
+state that carries the label, the balance and the count of frames that poll
+again. The first tile is 9.7% of a 932px screen and 11.3% of an 800px laptop,
+against a target of about 104px. The row wraps and never clips, so a 390px phone
+draws three lines and the first tile starts at 144px, and no number is cut.
+
+#### The three parts
+
+1. **The form left the band.** `src/components/key-row.tsx` draws the state, the
+   words and one link. It holds no phase and seeds nothing: the sheet answers
+   `hasKey`, the browser derives the lapse note and demo mode, and the row draws
+   what it is given. The panel it replaces seeded its phase once at mount so a
+   guess could not stand for the life of the page — a row with no state of its
+   own cannot make that guess at all.
+2. **The form moved to `/key`.** `src/app/key/page.tsx` and
+   `src/components/key-form.tsx`. Every property of the panel is carried:
+   `event.preventDefault()`, an uncontrolled `type="password"` field, and the
+   value read once from the `FormData` of the submit. The form also carries
+   `method="post"`, which is new and which this page needs — see the defect
+   below. In demo mode the Generate button is a link to the same page reading
+   `Add key to generate`, so a shut control with a reason became a live one with
+   a destination. Enter in the prompt field follows it, because the button draws
+   the key.
+3. **The demo note is one line that keeps the numbers.** Seven frames, 28.5
+   credits, about $0.29. The second paragraph sits behind a `more` control,
+   closed on the first paint. Open, it costs 88px, which is the visitor's own
+   choice and less than the banner cost everybody always.
+
+#### The funnel now runs through one page load
+
+Section 11 of `mvp.md` makes the funnel demo mode → key entered → first
+generation. It still does, and it now crosses a page. `mvp.md` is the record of
+the MVP as delivered and is not rewritten, so the change is recorded here.
+
+`/` is still the landing for a visitor with no key, and it still prerenders as
+static. `/key` prerenders as static as well and reads no session. The route
+table was read before and after the work.
+
+#### The draft that survives the trip
+
+Issue [#16](https://github.com/panos-zamos/contact-sheet/issues/16) carries what
+the visitor typed in demo mode across to their own empty sheet, and Panos
+overruled a decision to get it. A page load destroys every piece of client
+state, so the drafts travel in `sessionStorage` through `src/lib/handoff.ts` —
+19 cases in `tests/handoff.test.ts`.
+
+**The key travels in none of it.** The module has no field for one, `decode`
+drops every field the shape does not name, and two tests hold both. What travels
+is the prompt text, the field it belongs to, where the trip started, and what
+the server said about the balance. The store is the visitor's own browser, so
+every value read back is tested and a store that throws answers "no trip".
+
+The sheet decides whether a key is held and the trip only decorates that answer.
+A store the visitor can write to must never be able to say a key is held when
+the server says it is not.
+
+#### Where the focus goes
+
+A page load leaves the focus on the body, which strands a keyboard visitor at
+the top of the document. Three answers, all watched in Chrome:
+
+1. **Into the key page** — the field. The page is one field and one button, and
+   a lapsed key explains itself in the description of that field, so a screen
+   reader reads the reason on arrival. The page carries a title of its own,
+   `Add your key`, which is what the router announces.
+2. **Back with a key** — the prompt field. Their words are in it and Generate is
+   the next act.
+3. **Back with no key** — the link in the row that took them away. Escape on the
+   key page is the same way out as the link beside it.
+
+#### One defect the page created, and the fix
+
+The panel was mounted by React after the sheet had answered, so a form of its
+own could never be submitted before the handler existed. **A prerendered page
+can be.** A visitor who presses Enter before the JavaScript arrives gets a
+native submit, and the default method is GET — which puts the key in the address
+bar, the one thing `event.preventDefault()` exists to stop. `method="post"`
+answers it. Walked with JavaScript switched off: the field is in the HTML, the
+submit leaves the address bar clean, and the way back is a real link.
+
+#### What was measured
+
+- **The funnel, end to end, in a headless Chrome**: land with no cookie, read
+  the example sheet, type into a demo prompt field, press `Add key to
+  generate`, paste a key at `/key`, and come back. The sheet is empty, the row
+  says the key is accepted with the balance beside it, the typed words are still
+  in the field, and the focus is in that field. A cancelled trip keeps the words
+  as well, and so does the trip that Enter starts.
+- **The keyboard**: Enter in the demo prompt field opens the key page and the
+  words come back. Enter on the row link opens it too and lands in the key
+  field, and Escape there returns to the sheet with the focus on the link that
+  opened it. Both new controls are 24px targets — 52×24 and 39×24 — and both
+  draw the accent ring at 2px offset when the focus arrives by Tab.
+- **The tab stops**: the band gives one stop where it gave two. Measured on one
+  three-frame sheet with no key, 6 before and 5 after, and 11 in demo mode
+  either way.
+- **axe-core 4.13.0**: zero violations on `/` with the row closed and open, and
+  on `/key` before and after a rejected key.
+- **Lighthouse 13.4.1**: accessibility 100 on both pages, with `target-size` at
+  1. The one red is the `label-content-name-mismatch` of the frame cards, at
+  weight 0, which is the reading the deployed site already has.
+- `npm run lint`, `npx tsc --noEmit`, `npm test` (206 cases, 19 of them new) and
+  `npm run build`, all clean.
+
+The `/demo` route half of the issue waits. Panos deferred it on 2026-08-24.
+
+---
+
 ### 2026-08-24 — four issues from the tracker, and the deploy that proves them
 
 The first work after the ten slices. Panos set the order: the deploy and the

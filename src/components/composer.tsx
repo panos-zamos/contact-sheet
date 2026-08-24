@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useState, type FormEvent, type RefObject } from 'react';
 import { requestParent, type HeldState } from '@/lib/frame-view';
+import { KEY_PAGE } from '@/lib/handoff';
 import { generateOutcomeFor, generateUnreachable, type GenerateFailure } from '@/lib/key-outcome';
 import type { NodeRow } from '@/lib/node';
 
@@ -35,9 +38,14 @@ import type { NodeRow } from '@/lib/node';
   in React state because it must not reach the DOM or a second request. A prompt
   has neither constraint, and holding it lets the button refuse an empty one.
 
-  Slice 8 adds `reason`. It holds the three actions shut and says why, which is
-  what demo mode needs. The field stays live: what the visitor types survives
-  into the real session, because the prompt string belongs to the browser.
+  Slice 8 adds `reason`. It holds the actions shut and says why, which is what
+  demo mode needs. The field stays live: what the visitor types survives into
+  the real session, because the prompt string belongs to the browser.
+
+  Issue #23 takes Generate out of that set. In demo mode it is a link to the key
+  page reading `Add key to generate`, and the two sibling actions keep the shut
+  state and the reason. The words the visitor typed go to the store before the
+  page changes, which is how they survive the trip — see `onLeave`.
 */
 
 /** The body of `POST /api/nodes`. Width, height and seed are left out on
@@ -70,13 +78,22 @@ export interface ComposerProps {
    * Why no control here can spend money, or null while they all can. Demo mode
    * sets it — see slice 8.
    *
-   * The three actions then carry `aria-disabled` and refuse the work, and they
-   * keep their tab stop. The `disabled` attribute would take them out of the
-   * tab order, and a keyboard visitor would meet three buttons that do nothing
+   * The two sibling actions then carry `aria-disabled` and refuse the work, and
+   * they keep their tab stop. The `disabled` attribute would take them out of
+   * the tab order, and a keyboard visitor would meet buttons that do nothing
    * and no words that say why. The reason is the invitation, so it has to be
-   * reachable.
+   * reachable. Generate is a link to the key page instead — issue #23.
    */
   reason?: string | null;
+  /**
+   * The trip to the key page, issue #23. It is set with `reason`, and it is
+   * what turns Generate into `Add key to generate`.
+   *
+   * The callback writes what the visitor typed to the store, so the words are
+   * on the other side of the page load. The browser owns the drafts and owns
+   * this — see `src/lib/handoff.ts`.
+   */
+  onLeave?: (() => void) | null;
   /** Escape in the prompt field. The browser puts the focus back on the card
    *  this composer acts on. Absent on the empty sheet, where there is no card
    *  to go back to. */
@@ -84,8 +101,10 @@ export interface ComposerProps {
 }
 
 export function Composer({
-  prompt, onPrompt, onCreated, selected, held = null, fieldRef, reason = null, onEscape,
+  prompt, onPrompt, onCreated, selected, held = null, fieldRef, reason = null,
+  onLeave = null, onEscape,
 }: ComposerProps) {
+  const router = useRouter();
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<GenerateFailure | null>(null);
 
@@ -152,13 +171,28 @@ export function Composer({
   // `requestParent`.
   const target = selected ? requestParent(selected, held) : null;
 
+  /** The way to the key page. It writes the drafts first, so the words survive
+   *  the page load, and it is one function for the link and for the key. */
+  const toKeyPage = useCallback(() => {
+    onLeave?.();
+    router.push(KEY_PAGE);
+  }, [onLeave, router]);
+
   const submit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      // In demo mode the button under this field is a link to the key page, so
+      // the key that the button draws has to do what the button does. Enter was
+      // answered with nothing here, which is the same dead end the shut button
+      // was.
+      if (locked) {
+        toKeyPage();
+        return;
+      }
       if (typed === '') return;
       void send({ prompt: typed, parentId: target }, true);
     },
-    [send, target, typed],
+    [locked, send, target, toKeyPage, typed],
   );
 
   // Decision 2 of issue #5: this sends what is already typed rather than
@@ -241,22 +275,40 @@ export function Composer({
           aria-busy={sending || undefined}
           className="min-w-0 flex-1 rounded-[3px] border border-line2 bg-ground px-3.5 py-3 text-[13.5px] text-text placeholder:text-faint read-only:opacity-60 focus:border-accent focus:outline-none"
         />
-        {/* `sending` carries `aria-disabled` and never `disabled`, slice 9. A
-            disabled button drops the focus the moment it is pressed, and the
-            focus then lands on the body for the length of the request. The
-            callbacks refuse a second request instead — `send` returns at once
-            while one is out. An empty field is a real `disabled`: it is not an
-            invitation and nothing is running. */}
-        <button
-          type="submit"
-          disabled={!locked && !sending && typed === ''}
-          aria-disabled={locked || sending || undefined}
-          aria-describedby={locked ? reasonId : undefined}
-          className="flex-none rounded-[3px] border border-accent bg-accent px-4 py-3 text-xs font-medium text-on-accent disabled:opacity-60 aria-disabled:opacity-60"
-        >
-          {sending ? 'Sending…' : 'Generate'}
-          <span className="ml-1.5 text-[9.5px] opacity-60">↵</span>
-        </button>
+        {/* Issue #23. In demo mode this is a link and not a button: the visitor
+            has no key, so there is nothing to generate, and a live control with
+            a destination beats a shut one with a reason. It carries no
+            `aria-disabled` and no `aria-describedby` — it is the invitation the
+            reason paragraph was making, and it says the whole thing itself.
+
+            It is live with an empty field as well. The visitor who has typed
+            nothing is the one this control is for. */}
+        {locked ? (
+          <Link
+            href={KEY_PAGE}
+            onClick={() => onLeave?.()}
+            className="flex-none rounded-[3px] border border-accent bg-accent px-4 py-3 text-xs font-medium text-on-accent"
+          >
+            Add key to generate
+            <span className="ml-1.5 text-[9.5px] opacity-60">↵</span>
+          </Link>
+        ) : (
+          /* `sending` carries `aria-disabled` and never `disabled`, slice 9. A
+             disabled button drops the focus the moment it is pressed, and the
+             focus then lands on the body for the length of the request. The
+             callbacks refuse a second request instead — `send` returns at once
+             while one is out. An empty field is a real `disabled`: it is not an
+             invitation and nothing is running. */
+          <button
+            type="submit"
+            disabled={!sending && typed === ''}
+            aria-disabled={sending || undefined}
+            className="flex-none rounded-[3px] border border-accent bg-accent px-4 py-3 text-xs font-medium text-on-accent disabled:opacity-60 aria-disabled:opacity-60"
+          >
+            {sending ? 'Sending…' : 'Generate'}
+            <span className="ml-1.5 text-[9.5px] opacity-60">↵</span>
+          </button>
+        )}
       </div>
 
       {/* The reason every control above and below is shut. It is a plain

@@ -34,14 +34,20 @@ export interface KeyLapse {
  * The words.
  *
  * They are a module constant and not a fresh object, so the browser hands the
- * panel the same reference on every render and nothing draws again for it.
+ * row the same reference on every render and nothing draws again for it.
+ *
+ * Issue #23 splits where they are drawn, and splits nothing else. The row above
+ * the columns carries the label and the hint, which say what happened and what
+ * to do in one line. The key page carries the message as well, because that is
+ * where the visitor is asked to paste again and the reason belongs beside the
+ * request it explains.
  *
  * The tone is mvp.md section 4.1 and gate 5. The restart is an ordinary event
  * of a design that was chosen on purpose, so the note reports it and blames
  * nobody. It says the frames are safe in the same breath, because the fear the
  * empty panel creates is that they are not.
  */
-const LAPSE: KeyLapse = {
+export const LAPSE: KeyLapse = {
   label: 'Key needed again',
   message:
     'The server restarted and lost your key. It holds a key in memory only, '

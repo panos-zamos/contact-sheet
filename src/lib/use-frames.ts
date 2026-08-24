@@ -53,7 +53,12 @@ export interface Frames {
    *  nothing is known about the sheet, not that the sheet is empty. */
   nodes: NodeRow[] | null;
   /** Whether the server holds a key for this session. `GET /api/nodes` answers
-   *  it, so nothing else has to ask. Read only when `read` is `ready`. */
+   *  it, so nothing else has to ask. Read only when `read` is `ready`.
+   *
+   *  It is set by the read and by nothing else. `keyAccepted` used to raise it
+   *  from the panel in the band, and issue #23 moved the key form to a page of
+   *  its own: the sheet is read again on the way back, so the answer to this
+   *  question comes from the server every time it changes. */
   hasKey: boolean;
   read: SheetRead;
   /** Asks again. The only way out of `failed`, short of a reload. */
@@ -63,7 +68,6 @@ export interface Frames {
   outOfTouch: number;
   /** Puts a row on the sheet, or replaces the one with the same id. */
   put: (row: NodeRow) => void;
-  keyAccepted: () => void;
 }
 
 /** The first wait before a dropped stream is reopened. It doubles to 30 s. */
@@ -112,8 +116,6 @@ export function useFrames(): Frames {
       return next;
     });
   }, []);
-
-  const keyAccepted = useCallback(() => { setHasKey(true); }, []);
 
   // Both changes belong to the click, not to the effect: React reports a
   // setState in an effect body as a cascading render, and this one has no
@@ -256,5 +258,5 @@ export function useFrames(): Frames {
   // is the news, so the browser says that and does not freeze the number.
   const outOfTouch = (nodes ?? []).filter((n) => !TERMINAL.has(n.status) && dropped[n.id]).length;
 
-  return { nodes, hasKey, read, retry, clocks, outOfTouch, put: replaceRow, keyAccepted };
+  return { nodes, hasKey, read, retry, clocks, outOfTouch, put: replaceRow };
 }

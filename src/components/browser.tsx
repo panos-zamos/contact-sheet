@@ -6,14 +6,16 @@ import {
 } from 'react';
 import { Composer } from '@/components/composer';
 import { FrameTile, type Tier } from '@/components/frame-tile';
-import { KeyPanel } from '@/components/key-panel';
-import { DEMO_CREDITS, DEMO_NODES, DEMO_START } from '@/lib/demo-tree';
-import {
-  NEW_SHEET, NO_DRAFTS, carryDraft, draftKey, draftOf, writeDraft, type Drafts,
-} from '@/lib/drafts';
+import { KeyRow } from '@/components/key-row';
+import { DEMO_NODES, DEMO_START } from '@/lib/demo-tree';
+import { draftKey, draftOf, writeDraft, type Drafts } from '@/lib/drafts';
 import { ANNOUNCE_MS, announceStep, spokenElapsed, useElapsed } from '@/lib/elapsed';
 import { frameNumber, frameView, heldState } from '@/lib/frame-view';
 import { keyLapse } from '@/lib/key-lapse';
+import {
+  clear as endTrip, departure, read as readTrip, sessionStore, stash,
+  type Accepted, type Departure, type Handoff,
+} from '@/lib/handoff';
 import { formatCredits, formatSpend } from '@/lib/key-outcome';
 import { columns, editCount, neighbour, tree, type Direction } from '@/lib/miller';
 import { NEWEST_KEY, newestFrame, quickTarget } from '@/lib/quick-nav';
@@ -39,11 +41,15 @@ import { TERMINAL, type NodeRow, type NodeStatus } from '@/lib/node';
   never asks where they came from.
 */
 
-/** Why the three money controls are shut while the demo tree is on screen. It
- *  is the invitation, so it says what to do and what happens next. Every one of
- *  the three buttons names this sentence with `aria-describedby`. */
+/** Why the two money controls are shut while the demo tree is on screen. It is
+ *  the invitation, so it says what to do and what happens next. Both buttons
+ *  name this sentence with `aria-describedby`.
+ *
+ *  Generate is not one of them any more, issue #23. It is a link to the key
+ *  page reading `Add key to generate`, which is a live control with a
+ *  destination where there was a shut one with a reason. */
 const DEMO_REASON =
-  'These need your own Black Forest Labs key. Paste it in the panel above, and you get an empty sheet of your own.';
+  'These need your own Black Forest Labs key. Add a key, and you get an empty sheet of your own.';
 
 /** The paragraph that says why the quick move is shut, issue #21. The control
  *  names it with `aria-describedby`, so a screen reader reads the reason with
@@ -52,6 +58,19 @@ const DEMO_REASON =
  *  The id is fixed for the same reason `cs-locked` is: it is drawn in the head
  *  of the selected column, and one browser has one of those. */
 const NEWEST_HERE = 'cs-newest-here';
+
+/** What the live region says when a visitor comes back with a key, issue #23.
+ *
+ *  The row draws the same three facts for everybody who can see it. This is the
+ *  one sentence, because a region reads what it is given in one breath. */
+function acceptedWords({ credits, resumed }: Accepted): string {
+  const waiting = resumed === 0
+    ? ''
+    : resumed === 1
+      ? ' 1 frame was waiting for a key and now polls again.'
+      : ` ${resumed} frames were waiting for a key and now poll again.`;
+  return `Key accepted. ${formatCredits(credits)} credits, about ${formatSpend(credits)}.${waiting}`;
+}
 
 /** The prompt and the composer, directly under the selected card.
 
@@ -68,7 +87,7 @@ const NEWEST_HERE = 'cs-newest-here';
     the composer failed `aria-required-children` at critical impact. The column
     is a plain `list` now. See issue #5, the five placement notes. */
 function SelectedBlock({
-  node, prompt, onPrompt, onCreated, fieldRef, blockRef, reason, onEscape,
+  node, prompt, onPrompt, onCreated, fieldRef, blockRef, reason, onLeave, onEscape,
 }: {
   node: NodeRow;
   prompt: string;
@@ -76,8 +95,11 @@ function SelectedBlock({
   onCreated: (row: NodeRow) => void;
   fieldRef: RefObject<HTMLInputElement | null>;
   blockRef: RefObject<HTMLDivElement | null>;
-  /** Set in demo mode. It holds the three money controls shut and says why. */
+  /** Set in demo mode. It holds the two money controls shut and says why, and
+   *  it turns Generate into the way to the key page. */
   reason: string | null;
+  /** The trip to the key page, from the composer. */
+  onLeave: (() => void) | null;
   /** Escape in the prompt field. It puts the focus back on the card above. */
   onEscape: () => void;
 }) {
@@ -123,6 +145,7 @@ function SelectedBlock({
         held={held}
         fieldRef={fieldRef}
         reason={reason}
+        onLeave={onLeave}
         onEscape={onEscape}
       />
     </div>
@@ -154,9 +177,33 @@ function RunningClock({ number, clock }: { number: string; clock: Clock | null }
 }
 
 export function Browser() {
-  const { nodes, hasKey, read, retry, clocks, outOfTouch, put, keyAccepted } = useFrames();
+  const { nodes, hasKey, read, retry, clocks, outOfTouch, put } = useFrames();
   /** Null until the visitor picks one. See `selectedId` below. */
   const [chosen, setChosen] = useState<string | null>(null);
+
+  /**
+   * The trip back from the key page, issue #23.
+   *
+   * The key form has a page of its own now, and a page load destroys every
+   * piece of state in this component. `src/lib/handoff.ts` carries two things
+   * across it through `sessionStorage`: the drafts, so slice 8 decision 4 and
+   * issue #16 still hold, and what the server said about the key, so the row
+   * can report the balance and the frames that started to poll again. The key
+   * is in neither — see the note at the head of `src/components/key-form.tsx`.
+   *
+   * It is read as this component first draws and the entry is removed in the
+   * effect below, so the words are in the store for one navigation and no
+   * longer. The read is separate from the removal because React can run a
+   * render twice, and a read that removed would find nothing the second time.
+   * Nothing drawn on that first paint depends on it — the sheet has not
+   * answered yet — so the read changes no markup and hydration sees the same
+   * page the server sent.
+   */
+  const [trip] = useState<Handoff>(() => readTrip(sessionStore()));
+
+  useEffect(() => {
+    endTrip(sessionStore());
+  }, []);
 
   // One typed prompt for each frame, issue #16. The map lives here and not in
   // the composer: the block sits under the selected card, so it remounts every
@@ -168,7 +215,10 @@ export function Browser() {
   // Slice 5 held one string for the whole browser, which put the words typed
   // under one frame in the field of every other frame. The map keeps the lift
   // and drops that. The rules are in src/lib/drafts.ts.
-  const [drafts, setDrafts] = useState<Drafts>(NO_DRAFTS);
+  //
+  // The map starts as whatever the trip carried, which is empty on a first
+  // visit and on a reload. That is the whole of what issue #23 had to protect.
+  const [drafts, setDrafts] = useState<Drafts>(trip.drafts);
 
   const own = useMemo(() => nodes ?? [], [nodes]);
 
@@ -248,15 +298,31 @@ export function Browser() {
     [fieldKey],
   );
 
-  // The key is accepted, so the demo sheet goes and the visitor gets an empty
-  // one. Slice 8 decision 4 says the words they typed are still in the field,
-  // and the frame those words belong to is about to disappear — so the draft
-  // moves to the empty sheet before `keyAccepted` drops the demo tree. Every
-  // other demo draft goes with the tree, because demo mode is a one-way door.
-  const accepted = useCallback(() => {
-    setDrafts((held) => carryDraft(held, fieldKey, NEW_SHEET));
-    keyAccepted();
-  }, [fieldKey, keyAccepted]);
+  /** The way out to the key page, from the row and from the composer. It
+   *  writes the drafts and the departure before the page changes, which is what
+   *  makes them arrive on the other side. See `trip` above. */
+  const leave = useCallback((from: Departure) => {
+    stash(sessionStore(), departure(from, fieldKey, drafts));
+  }, [drafts, fieldKey]);
+
+  /**
+   * Where the focus goes when the visitor comes back from the key page.
+   *
+   * A page load leaves the focus on the body, which strands a keyboard visitor
+   * at the top of the document. Two answers, and the trip says which:
+   *
+   *   a key was accepted   the prompt field — their words are in it and
+   *                        Generate is the next act
+   *   they came back       the link in the row that took them away, which is
+   *                        the way back out of any control in this app
+   *
+   * It is a ref and not state, so the first paint keeps whatever focus it had.
+   * A visitor who arrives with no trip in the store never loses their place.
+   */
+  const arrival = useRef<'field' | 'row' | null>(
+    trip.accepted ? 'field' : trip.from !== null ? 'row' : null,
+  );
+  const rowLink = useRef<HTMLAnchorElement | null>(null);
 
   /** Set by a pointer click, by Space on a card, and by a frame arriving from
    *  Generate. Read once by the `[selectedId]` effect below. */
@@ -401,6 +467,23 @@ export function Browser() {
   }, [selectedId]);
 
   /**
+   * The focus on arrival back from the key page, issue #23.
+   *
+   * It waits for the read, because the control it lands on is drawn by the
+   * read: the prompt field belongs to a sheet that has answered, and so does
+   * the row. It runs after the effect above, so a scroll that effect makes
+   * happens first and neither focus call moves a column.
+   */
+  useEffect(() => {
+    if (read !== 'ready') return;
+    const want = arrival.current;
+    if (!want) return;
+    arrival.current = null;
+    const target = want === 'field' ? promptField.current : rowLink.current;
+    target?.focus({ preventScroll: true });
+  }, [read]);
+
+  /**
    * The words a frame that stopped puts in the live region.
    *
    * A tile that becomes an image says so to anybody who can see it. Nothing
@@ -442,32 +525,22 @@ export function Browser() {
             visitor already heard on load. */}
         <h1 className="sr-only">Contact Sheet</h1>
 
-        {/* The panel mounts only once the read has answered. It seeds its
-            phase from `held` at mount and never asks again, so a guess here
-            would stand for the life of the page. */}
+        {/* One row, three states, and the way to the key page, issue #23. It
+            mounts only once the read has answered, so no state of it is a
+            guess and none of them flashes past a visitor with a key. */}
         {read === 'ready' && (
-          <KeyPanel held={hasKey} lapse={lapse} onAccepted={accepted} />
-        )}
-
-        {/* The banner says whose frames these are, before the visitor asks. It
-            carries no heading level: the page has no h1 yet, and slice 9 owns
-            the heading pass. */}
-        {demo && (
-          <div className="demo-note">
-            <p className="demo-label">An example sheet</p>
-            <p>
-              These {rows.length} frames are real. They were made with a real
-              key on 23 August 2026, and they cost{' '}
-              {formatCredits(DEMO_CREDITS)} credits — about{' '}
-              {formatSpend(DEMO_CREDITS)}. Move through them, pick any frame and
-              read the words that made it.
-            </p>
-            <p className="demo-sub">
-              Two prompts start a tree here, and one of them was answered twice
-              at two seeds. Both answers are still on the sheet, which is the
-              whole point of this thing: no version is ever lost.
-            </p>
-          </div>
+          <KeyRow
+            held={hasKey}
+            lapse={lapse}
+            demoFrames={rows.length}
+            /* The sheet decides whether a key is held, and the trip only
+               decorates that answer. A store the visitor can write to must
+               never be able to say a key is held when the server says it is
+               not. */
+            accepted={hasKey ? trip.accepted : null}
+            onLeave={leave}
+            linkRef={rowLink}
+          />
         )}
 
         {/* The clock and the news, off screen. It is mounted here and not in
@@ -482,6 +555,14 @@ export function Browser() {
             />
           )}
           {stopped && <p>{stopped}</p>}
+          {/* The news of the key, issue #23. It is drawn in the row for
+              everybody who can see it, and the row is not a live region: it
+              arrives with the words already in it, one page load after the key
+              was taken. This region is mounted empty with the page, and the
+              read fills it a moment later, which is what makes it announce. */}
+          {read === 'ready' && hasKey && trip.accepted && (
+            <p>{acceptedWords(trip.accepted)}</p>
+          )}
         </div>
 
         <div role="status" aria-live="polite">
@@ -549,7 +630,15 @@ export function Browser() {
               the model knows about it, and it counts up until the image is on
               disk. Every frame you make from it becomes a column of its own.
             </p>
-            <Composer prompt={prompt} onPrompt={onTyped} onCreated={created} />
+            {/* The field takes the ref here as well, issue #23. A visitor who
+                comes back with a key lands on this sheet, and the focus goes
+                into the field their words are already in. */}
+            <Composer
+              prompt={prompt}
+              onPrompt={onTyped}
+              onCreated={created}
+              fieldRef={promptField}
+            />
           </div>
         </div>
       )}
@@ -719,6 +808,7 @@ export function Browser() {
                                 fieldRef={promptField}
                                 blockRef={selectedBlock}
                                 reason={demo ? DEMO_REASON : null}
+                                onLeave={demo ? () => leave('demo') : null}
                                 onEscape={backToCard}
                               />
                             )}

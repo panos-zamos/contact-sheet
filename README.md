@@ -321,17 +321,12 @@ The larger open items:
 - [#12](https://github.com/panos-zamos/contact-sheet/issues/12) — the details
   drawer. The seed, the cost, the model and the download button are stored and
   not yet drawn. No slice owned it.
-- [#17](https://github.com/panos-zamos/contact-sheet/issues/17) — the server
-  forgets the key on every restart and says nothing. The direct cost of decision
-  2 above, and the panel should say so.
 - [#18](https://github.com/panos-zamos/contact-sheet/issues/18) — a public link
   for one image, so a sheet can be shared.
 - [#22](https://github.com/panos-zamos/contact-sheet/issues/22) — server-side
   analytics, and the consent question under it. The event names are chosen and
   nothing sends them. `mvp.md` section 12 calls the no-banner argument a design
   intent and not a legal conclusion.
-- [#26](https://github.com/panos-zamos/contact-sheet/issues/26) — the light
-  theme. The palette exists in `globals.css` and no control shows it.
 
 Known defects are listed in [`docs/progress.md`](docs/progress.md), including two
 that are logged on purpose and not fixed. One of them can bill a generation twice

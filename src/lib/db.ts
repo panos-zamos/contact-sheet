@@ -53,12 +53,8 @@ CREATE INDEX IF NOT EXISTS node_parent  ON node(parent_id);
 CREATE INDEX IF NOT EXISTS image_session ON image(session_id);
 `;
 
-/**
- * Columns added after a database was first written. `CREATE TABLE IF NOT
- * EXISTS` leaves an existing table alone, so a column added to the schema
- * above never appears on a database that predates it. Adding one here makes
- * that happen once, in order, and never twice.
- */
+/** `CREATE TABLE IF NOT EXISTS` leaves an existing table alone, so a column
+ *  added to the schema above never appears on a database that predates it. */
 const ADDED_COLUMNS: ReadonlyArray<readonly [string, string, string]> = [
   ['node', 'progress', 'REAL'],
   ['node', 'input_mp', 'REAL'],
@@ -84,17 +80,11 @@ function open(): Database.Database {
   return db;
 }
 
-// next dev re-evaluates modules on every hot reload. A module-scope handle
-// would open a new connection each time and leak the old one, so the handle
-// lives on globalThis, which survives the reload.
+// On globalThis: a module-scope handle would open a new connection on every
+// hot reload and leak the old one.
 const holder = globalThis as unknown as { __csDb?: Database.Database };
 export const db: Database.Database = holder.__csDb ?? (holder.__csDb = open());
 
-/**
- * The node vocabulary lives in `src/lib/node.ts`, which imports nothing, and is
- * re-exported here so that server code keeps one import. A browser component
- * must read it from that file — this one opens SQLite when it loads.
- */
 export { TERMINAL } from './node';
 export type { NodeStatus, NodeRow } from './node';
 

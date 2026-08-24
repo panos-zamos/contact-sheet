@@ -5,8 +5,7 @@ import { ensureWorker } from '@/lib/poller';
 import { readImage } from '@/lib/store';
 import * as bfl from '@/lib/bfl';
 
-/** The whole tree for this session. Order is creation order, so the client can
- *  build the tree in one pass without sorting. */
+/** Creation order, so the client builds the tree in one pass. */
 export async function GET() {
   const sid = await currentSession();
   if (!sid) return Response.json({ nodes: [], hasKey: false });
@@ -33,9 +32,8 @@ export async function POST(request: Request) {
   const key = keyFor(sid);
   if (!key) return Response.json({ error: 'Enter your API key first.' }, { status: 401 });
 
-  // An edit is a generation with a parent. One node type, one endpoint.
-  // These checks run here, not in the worker, so a bad parent is an answer to
-  // this request instead of a frame that fails a moment later.
+  // Here and not in the worker, so a bad parent is an answer to this request
+  // instead of a frame that fails a moment later.
   if (body.parentId) {
     const parent = db.prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
       .get(body.parentId, sid) as NodeRow | undefined;
@@ -56,9 +54,8 @@ export async function POST(request: Request) {
   ).run(nodeId, sid, body.parentId ?? null, prompt, body.upsample ? 1 : 0, bfl.MODEL,
         body.seed ?? null, body.width ?? null, body.height ?? null, Date.now());
 
-  // The frame exists before the vendor knows about it. The worker sends it and
-  // keeps sending it while the failure is transient, because a full queue must
-  // never destroy a version. See mvp.md section 4.1.
+  // The frame exists before the vendor knows about it, and the worker keeps
+  // sending it while the failure is transient.
   const row = db.prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
   ensureWorker(row);
   return Response.json({ node: row }, { status: 201 });

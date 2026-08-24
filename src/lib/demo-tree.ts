@@ -1,49 +1,16 @@
 import type { NodeRow } from './node';
 
 /**
- * The prepared tree of demo mode. Seven real frames, made with a real key on
- * 2026-08-23, copied out of the database and the image directory of this
- * machine and committed beside the code.
+ * Seven real frames, and every prompt, seed, cost and timing is the one the
+ * vendor returned. **The prompts are verbatim, and the typo is deliberate.**
  *
- * Nothing here is generated. `mvp.md` section 6 asks for about a dozen nodes
- * and these are seven, because seven real frames that a person made say more
- * than twelve that an agent commissioned. They cost 28.5 credits, and every
- * prompt, seed, cost and timing below is the one the vendor returned.
- *
- * The tree is the argument of the product in one screen:
- *
- *   d9v9 root    a red enamel coffee pot on a white windowsill
- *   Oc6v  edit    make the coffee pot deep blue, keep everything else the same
- *   WhJs root    group of people looking at the big moon from a hill
- *   I8bs  edit    with flying aircraft over            seed 3034057105
- *   fq_x  edit    with flying aircraft over            seed 3767674380  ← sibling
- *   rLyq   edit   keep the plane in this position, make it smaller …
- *   vAYd    edit  make the plane smaller then the moon
- *
- * Two roots, one branch point that holds two frames from the same words at
- * different seeds, and a chain three deep. The version nobody kept is still
- * there, which is the whole claim.
- *
- * **The prompts are verbatim, and the typo in the last one is deliberate.**
- * "smaller then the moon" is what a person typed. A demo that corrects it is
- * a demo of something else.
- *
- * Two fields are not the originals:
- *
- * 1. `session_id` is `s_demo`. The real value is a session cookie, and a
- *    cookie value in a public bundle is a credential in a public bundle.
- * 2. `image_id` starts with `d_`, which `imageHref` in `src/lib/frame-view.ts`
- *    maps to `/demo/{id}.jpg`. `src/lib/ids.ts` only ever makes `i_` for a
- *    stored image, so the two can never be confused.
- *
- * This module imports a type and nothing else, so it costs the browser bundle
- * the rows and no code.
+ * `session_id` is `s_demo`, because a real cookie in a public bundle is a
+ * credential in a public bundle, and `image_id` starts with `d_`, which
+ * `src/lib/ids.ts` never mints.
  */
 
-/** The session of every demo frame. It names no row in any database. */
 const DEMO_SESSION = 's_demo';
 
-/** One row, with the columns that are the same on all seven filled in. */
 function frame(row: Partial<NodeRow> & Pick<NodeRow, 'id' | 'prompt' | 'seed' | 'image_id' | 'created_at' | 'finished_at' | 'cost_credits'>): NodeRow {
   return {
     session_id: DEMO_SESSION,
@@ -65,14 +32,6 @@ function frame(row: Partial<NodeRow> & Pick<NodeRow, 'id' | 'prompt' | 'seed' | 
   };
 }
 
-/**
- * The seven frames, in creation order. `GET /api/nodes` returns creation order
- * and the browser numbers the sheet from it, so this order is the numbering:
- * the coffee pot is 001 and the smallest plane is 007.
- *
- * The node ids are the real ones. `docs/README.md` names three of them in
- * gates 2 and 3, so the demo tree is the tree that closed those gates.
- */
 export const DEMO_NODES: readonly NodeRow[] = [
   frame({
     id: 'n_d9v9OJOy5hj96oub',
@@ -116,8 +75,6 @@ export const DEMO_NODES: readonly NodeRow[] = [
     created_at: 1787498000325,
     finished_at: 1787498011011,
   }),
-  // The sibling. Same parent, same words, a seed the server picked. This is
-  // the frame the whole product exists to keep.
   frame({
     id: 'n_fq_xJV7m0_enE0nh',
     parent_id: 'n_WhJsl_8dYhApWxhh',
@@ -140,7 +97,6 @@ export const DEMO_NODES: readonly NodeRow[] = [
     created_at: 1787498086105,
     finished_at: 1787498094957,
   }),
-  // The typo is the visitor's. See the note at the top of this file.
   frame({
     id: 'n_vAYd_OGZrNkWYBqH',
     parent_id: 'n_rLyqD-Fnjr0kjma9',
@@ -154,19 +110,8 @@ export const DEMO_NODES: readonly NodeRow[] = [
   }),
 ];
 
-/**
- * The frame the visitor lands on.
- *
- * It is not the newest frame, which is what a real sheet opens on. This one is
- * generation 2, and the five-column window around it fills four of the five
- * slots: the two roots at 136 px, **both frames of "with flying aircraft over"
- * at 272 px**, this frame at 544 px, and its own edit at 272 px.
- *
- * A visitor who reads nothing therefore sees the claim on the first paint —
- * one branch point that holds two answers to the same words, and both of them
- * still on the sheet.
- */
+/** Not the newest frame: the window around this one puts both answers to the
+ *  same words side by side. */
 export const DEMO_START = 'n_rLyqD-Fnjr0kjma9';
 
-/** What the seven frames cost, in credits. One credit is one US cent. */
 export const DEMO_CREDITS = DEMO_NODES.reduce((sum, n) => sum + (n.cost_credits ?? 0), 0);

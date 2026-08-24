@@ -1,14 +1,5 @@
-/**
- * Work on a node belongs to the server (spec section 8). One worker per
- * unfinished node, never one per open tab. That keeps the key server side,
- * survives a page reload, and means a reload re-attaches to a worker that is
- * already running rather than starting a second one.
- *
- * A worker owns both phases of a node. A node with no `polling_url` has not
- * reached the vendor yet, so the worker submits it. A node with one is polled.
- * The two phases share the key lookup, the concurrency ceiling, the retry
- * rules and the give-up clock, so they share a worker.
- */
+/** One worker per unfinished node, owning both the submit and the poll.
+ *  See docs/architecture.md section 4. */
 import { db, TERMINAL, type NodeRow, type NodeStatus } from './db';
 import { keyFor } from './session';
 import * as bfl from './bfl';
@@ -23,7 +14,6 @@ export type NodeEvent =
   | {
       type: 'status'; nodeId: string; status: NodeStatus;
       progress: number | null; elapsedMs: number;
-      /** Set while a transient failure is being retried. Null when all is well. */
       detail: string | null;
     }
   | { type: 'done'; nodeId: string; node: NodeRow }
@@ -34,15 +24,10 @@ type Listener = (e: NodeEvent) => void;
 interface Handle {
   nodeId: string;
   sessionId: string;
-  /** When the frame was made. This is the age the visitor sees. */
   startedAt: number;
-  /** When this worker started. The give-up clock measures this, not the age,
-   *  so a frame resumed after a restart gets a full attempt instead of being
-   *  thrown away for having waited while nothing was running. */
+  /** The give-up clock measures this and not the age, so a frame resumed after
+   *  a restart gets a full attempt. */
   workerStartedAt: number;
-  /** When this worker first found no key, or null while a key is there. A
-   *  worker that nobody watches is reaped after it waits this long, so a
-   *  closed tab does not leave a timer running for the life of the process. */
   keylessSince: number | null;
   status: NodeStatus;
   progress: number | null;
@@ -56,7 +41,7 @@ interface Handle {
  *  as soon as the twenty-fifth frame appeared, and none could ever finish. */
 interface Registry { handles: Map<string, Handle>; inFlight: number }
 
-// Survives hot reload, so a dev restart does not orphan a running worker.
+// On globalThis, so a hot reload does not orphan a running worker.
 const holder = globalThis as unknown as { __csPoll?: Registry };
 const reg: Registry = holder.__csPoll ?? (holder.__csPoll = { handles: new Map(), inFlight: 0 });
 
@@ -96,17 +81,16 @@ function finish(h: Handle, status: NodeStatus, detail: string | null): void {
 }
 
 /**
- * Sends the node to the vendor and records the task. Throws a BflError, which
- * the caller classifies: a 429 here means no task was created, so the same
- * body must be sent again. A 429 while polling means the opposite, and is
- * handled in `pollOnce`, which never resubmits.
+ * A 429 here means no task was created, so the same body must be sent again.
+ * A 429 while polling means the opposite — the task is running, and a resubmit
+ * pays for a second render. `pollOnce` therefore never calls `create`.
  */
 async function submitOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   let inputImage: bfl.CreateInput['inputImage'];
   if (row.parent_id) {
     const parent = nodeRow(row.parent_id);
     const img = parent?.image_id ? readImage(parent.image_id) : null;
-    // The parent image is gone, so no retry can ever succeed.
+    // Not retryable: no attempt can succeed once the parent image is gone.
     if (!img) throw new bfl.BflError('The image this edit is based on is no longer stored.', 410, false);
     inputImage = { mime: img.row.mime, base64: img.bytes.toString('base64') };
   }
@@ -129,21 +113,16 @@ async function submitOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   if (h.detail !== null) { h.detail = null; emitStatus(h); }
 }
 
-/** One poll. Finishes the node when it reaches a terminal state. */
 async function pollOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   const r = await bfl.poll(key, row.polling_url!);
 
-  // The vendor answered, so a reason recorded while it did not is stale. This
-  // has to happen before any terminal write, which keeps whatever detail is
-  // there rather than replacing it.
   if (row.error_detail !== null) {
     db.prepare('UPDATE node SET error_detail = NULL WHERE id = ?').run(row.id);
   }
   const status = r.status as NodeStatus;
 
-  // progress moves on the FLUX.1 line and is always null on FLUX.2, so it
-  // is stored as it arrives and the interface draws a bar only when it is
-  // a real number. See mvp.md section 4.1.
+  // `progress` moves on the FLUX.1 line and is always null on FLUX.2, so it is
+  // stored as it arrives and a bar is drawn only for a real number.
   if (r.progress !== h.progress) {
     h.progress = r.progress;
     db.prepare('UPDATE node SET progress = ? WHERE id = ?').run(r.progress, row.id);
@@ -172,10 +151,7 @@ async function pollOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   }
 }
 
-/**
- * Starts a worker for a node, or returns the running one. Safe to call from a
- * reload: a node already being worked is never worked twice.
- */
+/** A node is never worked twice. */
 export function ensureWorker(node: NodeRow): Handle | null {
   const existing = reg.handles.get(node.id);
   if (existing) return existing;
@@ -209,22 +185,13 @@ export function ensureWorker(node: NodeRow): Handle | null {
 
     const key = keyFor(node.session_id);
     if (!key) {
-      // The container restarted and the visitor has not re-entered the key.
-      // Wait rather than fail: section 6 says nothing is lost except the wait.
-      //
-      // The give-up clock is pushed forward on every one of these ticks, so it
-      // measures work and not waiting. Read the other way round, a frame that
-      // waits more than ten minutes for a key becomes Error, and Error is
-      // terminal, so resumeSession can never revive it. The wait would then
-      // destroy the frame it is there to protect.
+      // `workerStartedAt` is pushed forward on every one of these ticks, so
+      // the give-up clock measures work and never waiting. Without that a frame
+      // waiting for a key becomes Error, which is terminal, and `resumeSession`
+      // could never revive it.
       h.keylessSince ??= Date.now();
       if (h.listeners.size === 0 && Date.now() - h.keylessSince > GIVE_UP_MS) {
-        // Nobody holds the page open and no key has arrived for ten minutes.
-        // Stop the worker, and do not touch the row: it stays unfinished, so
-        // resumeSession starts a new worker the moment a key is entered, and
-        // so does the next stream a visitor opens. A waiting worker that no
-        // browser watches is a timer that would otherwise run for the life of
-        // the process.
+        // The row stays unfinished, so the next stream starts a worker again.
         h.stop();
         return;
       }
@@ -238,7 +205,6 @@ export function ensureWorker(node: NodeRow): Handle | null {
       finish(h, 'Error', 'Gave up after ten minutes without a terminal status.');
       return;
     }
-    // Respect the documented per-key concurrency before spending a request.
     if (reg.inFlight >= MAX_IN_FLIGHT) {
       timer = setTimeout(tick, INTERVAL_MS * 2);
       return;
@@ -260,10 +226,8 @@ export function ensureWorker(node: NodeRow): Handle | null {
         finish(h, 'Error', message);
         return;
       }
-      // A retryable failure is not an outcome. The frame stays on the sheet
-      // and the worker keeps trying, because a full queue must never destroy
-      // a version. `error_detail` on an unfinished node is the transient
-      // reason it is waiting, and it is cleared on the next success.
+      // A retryable failure is not an outcome: a full queue must never destroy
+      // a version. On an unfinished node `error_detail` is why it waits.
       db.prepare('UPDATE node SET error_detail = ? WHERE id = ?').run(message, node.id);
       if (h.detail !== message) { h.detail = message; emitStatus(h); }
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
@@ -278,23 +242,9 @@ export function ensureWorker(node: NodeRow): Handle | null {
 }
 
 /**
- * Restarts work on every unfinished node in a session, and returns how many
- * frames move because of the key that was just entered. Called from
- * `POST /api/session/key`, which is the moment a restarted container can resume
- * (spec section 6). A node that was never submitted resumes too.
- *
- * **The count is every unfinished frame, not only the workers this call
- * started.** A worker with no key does no work: every tick returns at the key
- * check and pushes the give-up clock forward. So a handle is not work, and
- * skipping the rows that had one counted the wrong thing.
- *
- * It also counted nothing at all. The sheet opens a stream for every unfinished
- * frame as soon as the page loads, `GET /api/nodes/:id/stream` calls
- * `ensureWorker`, and a handle therefore exists long before a visitor pastes a
- * key. Every row was skipped and the answer was always zero.
- *
- * The route decides whether the number is worth showing. A visitor who replaces
- * a key that already worked had nothing waiting.
+ * The count is every unfinished frame and not only the workers this call
+ * started. A handle already exists for most rows, because the sheet opens a
+ * stream for each on load, so counting new handles would always answer zero.
  */
 export function resumeSession(sessionId: string): number {
   const rows = db.prepare(
@@ -303,10 +253,6 @@ export function resumeSession(sessionId: string): number {
   ).all(sessionId) as NodeRow[];
   let waiting = 0;
   for (const r of rows) {
-    // ensureWorker starts the ones with no worker and gives back the handle of
-    // the ones that were idling without a key. Both move now, so both count.
-    // It answers null only for a row that reached a terminal status since the
-    // SELECT, and that one moves nowhere.
     if (ensureWorker(r)) waiting += 1;
   }
   return waiting;

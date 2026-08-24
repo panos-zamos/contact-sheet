@@ -3,18 +3,12 @@ import path from 'node:path';
 import { db, IMAGE_DIR, type ImageRow } from './db';
 import { id } from './ids';
 
-/**
- * The image directory is a data volume, not part of the build. Turbopack
- * cannot see that: a filesystem path it cannot resolve at build time makes it
- * trace the whole project into the server output, which is source and public
- * files this app never reads. The marker below tells it to leave these two
- * calls alone. Nothing about them is static — the name is a row id.
- */
+/** A path Turbopack cannot resolve at build time makes it trace the whole
+ *  project into the server output, so the marker below stops it. */
 function imagePath(rel: string): string {
   return path.join(/*turbopackIgnore: true*/ IMAGE_DIR, rel);
 }
 
-/** Reads pixel dimensions from a JPEG or PNG header. Null when unrecognised. */
 function dimensions(buf: Buffer): { width: number; height: number } | null {
   if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) {
     return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };   // PNG
@@ -34,11 +28,8 @@ function dimensions(buf: Buffer): { width: number; height: number } | null {
   return null;
 }
 
-/**
- * Writes the bytes, then the row. That order matters: a row whose file is
- * missing would draw a broken image on the sheet, which is the failure
- * section 4.2 exists to prevent. A file with no row is only wasted disk.
- */
+/** Bytes first, then the row: a row whose file is missing draws a broken
+ *  frame, and a file with no row is only wasted disk. */
 export function storeImage(sessionId: string, bytes: Buffer, mime: string): string {
   const imageId = id('i');
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
@@ -57,7 +48,6 @@ export function imageRow(imageId: string): ImageRow | undefined {
   return db.prepare('SELECT * FROM image WHERE id = ?').get(imageId) as ImageRow | undefined;
 }
 
-/** Returns the bytes, or null when the row exists but the file does not. */
 export function readImage(imageId: string): { row: ImageRow; bytes: Buffer } | null {
   const row = imageRow(imageId);
   if (!row) return null;

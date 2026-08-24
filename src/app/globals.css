@@ -1,34 +1,18 @@
 @import "tailwindcss";
 
 /*
-  The palette. One definition serves every component.
-
-  The values are the token block of design/miller-columns.html, which in turn
-  comes from design/build.py plus two tokens that needed names: the Stored check
-  mark and the dim minimap dots.
-
-  BOTH PALETTES ARE DRAWN NOW, ISSUE #26
-
-  Every value is named once, in the block below, and each contrast note stays
-  beside the value it measures. Three arms then map the names onto the tokens
-  the components read, and an arm carries mappings only. No hex is written
-  twice in this file.
+  The palette. Every value is named once below, each contrast note stays beside
+  the value it measures, and three arms map the names onto the tokens the
+  components read. No hex is written twice in this file.
 
     :root                                        the dark palette
     prefers-color-scheme: light, no attribute    the light palette
     [data-theme="light"]                         the light palette
 
-  The middle arm is what makes the first paint correct. A visitor who never
+  THE MIDDLE ARM IS WHAT MAKES THE FIRST PAINT CORRECT. A visitor who never
   presses the switch reads their own system palette out of this stylesheet, and
-  no script runs before that paint. Only an explicit choice needs the script in
-  src/lib/theme.ts, and only that visitor carries the attribute.
-
-  The `:not([data-theme="dark"])` holds a choice above the system: a visitor on
-  a light system who asked for dark carries the attribute, and the media arm
-  must not answer over them.
-
-  This replaces the rule of design/handoff.md section 4.1 and section 7 fix 4,
-  which held the attribute to dark because only the dark screens were drawn.
+  no script runs before that paint. The `:not([data-theme="dark"])` holds an
+  explicit choice above the system.
 */
 
 :root {
@@ -40,32 +24,21 @@
   --dark-line2: #3a3531;
   --dark-text: #f0ece4;
   --dark-dim: #a09890;
-  /* Raised from #6b645c on 2026-08-23. The old value is 3.37:1 on --ground and
-     3.30:1 on --panel, and small text needs 4.5:1, so one token carried every
-     colour-contrast node that axe reported. This one keeps the channel steps of
-     the old value, so the hue does not move, and it clears all four dark
-     grounds: 5.19 on --ground, 5.08 on --panel, 4.75 on --raised and 4.99 on
-     --on-accent. The ladder --text > --dim > --faint survives at 16.70 > 6.92 >
-     5.19. */
+  /* Small text needs 4.5:1. This clears all four dark grounds — 5.19 on
+     --ground, 5.08 on --panel, 4.75 on --raised, 4.99 on --on-accent — and the
+     ladder --text > --dim > --faint survives at 16.70 > 6.92 > 5.19. */
   --dark-faint: #89827a;
   --dark-accent: #e8913a;
   --dark-on-accent: #14100c;
   --dark-check-stored: #7aa25e; /* the Stored check mark */
-  /* The dim map dots and edges. Raised from #4b443e on 2026-08-24, issue #7.
-     The old value read 2.06 on --ground, 2.01 on --panel and 1.88 on --raised.
-     WCAG 1.4.11 asks 3:1 of a graphical object a visitor needs to understand
-     the content, and the open map makes every dot a control, which needs 3:1
-     as a control too. The dim dots are the frames the five columns cannot
-     reach, which is the whole reason issue #7 exists, so they are not
-     decoration. This value keeps the channel steps of the old one, so the hue
-     does not move, and it reads 3.48 on --ground, 3.41 on --panel and 3.19 on
-     --raised. It stays under --faint at 5.19, so the ladder --text > --dim >
-     --faint > --dot-dim survives. */
+  /* The dim map dots and edges. WCAG 1.4.11 asks 3:1 of a graphical object a
+     visitor needs, and every dot is also a control, so 3:1 twice over. Reads
+     3.48 on --ground, 3.41 on --panel and 3.19 on --raised, and stays under
+     --faint at 5.19 so the ladder survives. */
   --dark-dot-dim: #6d6660;
   --dark-shadow: 0 1px 0 rgba(255, 255, 255, 0.04);
-  /* Behind the open map, issue #7. The map is a modal dialog, so the page
-     under it must read as out of reach. It is not a text ground and nothing
-     draws on it, so it carries no contrast rule. */
+  /* Behind the open map. Nothing draws on it, so it carries no contrast
+     rule. */
   --dark-scrim: rgba(0, 0, 0, 0.62);
 
   /* The light values. */
@@ -76,27 +49,20 @@
   --light-line2: #c6bcac;
   --light-text: #1c1916;
   --light-dim: #5f584f;
-  /* #8b8378 was the same defect the other way round: 3.41:1 on the light
-     --ground and 3.17:1 on the light --panel. A light ground needs a DARKER
-     foreground, so this value goes down where the dark one went up. It reads
-     5.07, 4.73 and 5.57 on the three light grounds, and it stays lighter than
-     --dim, which keeps the ladder. */
+  /* A light ground needs a DARKER foreground, so this value goes down where
+     the dark one went up. Reads 5.07, 4.73 and 5.57 on the three light
+     grounds, and stays lighter than --dim, which keeps the ladder. */
   --light-faint: #6f675c;
   /* 4.91 on --ground and 4.58 on --panel. Both clear the 4.5:1 that small text
      needs, and neither one has room to spare. A later change to this value has
      to be measured on both grounds. */
   --light-accent: #a4551a;
   --light-on-accent: #ffffff;
-  /* 4.60 on --ground, which is the only ground it is drawn on: the check mark
-     of a Stored frame, in the meta line under a tile, and the key label in the
-     band above the columns. It reads 4.29 on --panel, so a component that puts
-     this colour on --panel has to raise the value first. */
+  /* 4.60 on --ground, which is the only ground it is drawn on. It reads 4.29
+     on --panel, so a component that puts it there must raise it first. */
   --light-check-stored: #4c7a3d;
-  /* The same defect the other way round, and the same fix. #a9a094 read 2.35
-     on --ground, 2.19 on --panel and 2.58 on --raised. A light ground needs a
-     DARKER graphic, so this value goes down where the dark one went up, and it
-     keeps the channel steps of the old one. It reads 3.49 on --ground, 3.25 on
-     --panel and 3.83 on --raised, and it stays lighter than --faint at 5.07. */
+  /* A light ground needs a DARKER graphic. Reads 3.49 on --ground, 3.25 on
+     --panel and 3.83 on --raised, and stays lighter than --faint at 5.07. */
   --light-dot-dim: #8a8175;
   --light-shadow: 0 1px 2px rgba(28, 25, 22, 0.06);
   --light-scrim: rgba(28, 25, 22, 0.34);
@@ -121,9 +87,8 @@
   --dot-dim: var(--dark-dot-dim);
   --shadow: var(--dark-shadow);
   --scrim: var(--dark-scrim);
-  /* Which glyph the palette switch draws. It travels with the colours, in all
-     three arms, so the glyph can never disagree with the ground under it. See
-     .theme-switch in the components layer. */
+  /* The switch glyph travels with the colours, in all three arms, so it can
+     never disagree with the ground under it. */
   --glyph-moon: block;
   --glyph-sun: none;
 }
@@ -178,11 +143,8 @@
 
 /*
   `inline` keeps the var() reference inside the generated utility, so bg-ground
-  and text-text follow the attribute at runtime. A plain @theme would freeze the
-  dark value at build time and the light palette could never reach a utility.
-
-  The fonts come from next/font/google in layout.tsx. Archivo carries a wght
-  axis, and the design uses 400, 500, 600 and 700 of it.
+  follows the attribute at runtime. A plain @theme would freeze the dark value
+  at build time and the light palette could never reach a utility.
 */
 @theme inline {
   --color-ground: var(--ground);
@@ -212,24 +174,15 @@
 }
 
 /*
-  The column browser.
-
-  These are the classes of design/miller-columns.html, ported rather than
-  re-derived. They are CSS and not Tailwind utilities because all three things
-  the browser needs are selector shapes that a utility cannot carry: the four
-  size tiers key typography off an ancestor class (.s68 .ph-label), the state
-  styling keys off an attribute on the tile ([data-status]), and the focus ring
-  changes with the tier (.card:focus-visible .s544). Slice 6 adds the state
-  shapes and slice 9 the focus pass, and both are the same shape of rule.
-
-  The layer keeps them under the Tailwind utilities, so a utility on a tile
-  still wins.
+  The column browser, ported from design/miller-columns.html. These are CSS and
+  not utilities because all three things the browser needs are selector shapes a
+  utility cannot carry: typography keyed off an ancestor class (.s68 .ph-label),
+  state keyed off an attribute ([data-status]), and a focus ring that changes
+  with the tier (.card:focus-visible .s544).
 */
 @layer components {
-  /* The five columns. 68 + 136 + 272 + 544 + 272 = 1292, and four 20px gaps
-     make 1372. The block is centred, which puts the selected column about
-     120px right of the frame centre. That is correct. Below 1372 the strip
-     scrolls sideways rather than reflowing, because the widths are the rule. */
+  /* 68 + 136 + 272 + 544 + 272 = 1292, and four 20px gaps make 1372. Below
+     1372 the strip scrolls sideways rather than reflowing. */
   .strip-wrap {
     overflow-x: auto;
     overflow-y: hidden;
@@ -245,19 +198,14 @@
   }
 
   /*
-    The column scrolls its own generation, so it clips. `overflow-y: auto` with
-    `overflow-x` anything but `hidden` makes the column scroll sideways too, and
-    CSS gives no third option: a `visible` or `clip` value on one axis computes
-    to the scrolling value of the other.
+    `overflow-y: auto` forces `overflow-x` to a scrolling value, and CSS gives
+    no third option: `visible` or `clip` on one axis computes to the scrolling
+    value of the other. That clip cut the focus ring in half, because a tile is
+    `width: 100%` of the column — the ring painted outside the scrollport on
+    both sides and reached the screen as two horizontal bars.
 
-    That clip cut the focus ring in half. A tile is `width: 100%` of the column,
-    so the ring of slice 9 — 2px at 2px offset, 3px at 4px offset — was painted
-    outside the scrollport on the left and the right and reached the screen as
-    two horizontal bars. Measured on 2026-08-23 with an 8px probe ring: the top
-    and the bottom drew, and neither side did.
-
-    The gutter below is the fix. `--col-w` carries the width that src/lib/miller.ts
-    decides, and the border box is that width plus the two gutters, so:
+    The gutter below is the fix. `--col-w` carries the width src/lib/miller.ts
+    decides, and the border box is that width plus the two gutters:
 
       content box  = --col-w      — the drawn tile size does not move
       margin box   = --col-w      — the 20px strip gaps do not move
@@ -266,22 +214,16 @@
     A 3px ring at 4px offset needs 7px, so 8px holds it with one to spare.
   */
   /*
-    The head band is 24px tall, and the two numbers below pay for it.
-
-    Issue #21 puts a button in the head of the selected column, and WCAG 2.5.8
-    asks for 24px of target. The line box of the head is 13.5px, so the band
-    grows by 10.5px — and the growth is taken back from the 14px above it and
-    the 10px below it, 5.25px each. The head text and every tile therefore stay
-    at the y they were drawn at, in every column at once. Measured in Chrome on
-    2026-08-24: the first tile of the selected column and the head text of all
-    five columns do not move.
+    The head band is 24px tall, and the two numbers below pay for it. WCAG 2.5.8
+    asks 24px of the control it carries, and the line box is 13.5px, so the band
+    grows by 10.5px and the growth is taken back from the 14px above and the
+    10px below, 5.25px each:
 
       padding-top  14 − 5.25 − 4 = 4.75      gap  10 − 5.25 = 4.75
 
-    The 5.25 is half of 10.5, because a taller line box grows above and below
-    the words in equal parts. The 4 is the room the head keeps for the focus
-    ring of the control it carries — see the `padding` of `.col-head`, which
-    takes it, and this padding, which pays for it. See `.to-newest` too.
+    A taller line box grows above and below the words in equal parts, which is
+    why it is half of 10.5. The 4 is the room `.col-head` takes for its focus
+    ring. Every tile therefore stays at the y it was drawn at.
   */
   .col {
     display: flex;
@@ -309,29 +251,22 @@
     border-radius: 3px;
   }
 
-  /* The head names the generation, and it is the only thing that does. It
-     stays put while the column scrolls, unlike the drawn frame, which never
-     scrolled. */
+  /* The head stays put while the column scrolls. */
   .col-head {
     position: sticky;
     top: 0;
     z-index: 1;
     flex: none;
     margin: 0;
-    /* The head clips, for the ellipsis below, so it clips the focus ring of
-       the control inside it as well. The 4px above matches the 4px that was
-       always below, and a 2px ring at 2px offset needs exactly that. Measured
-       in Chrome on 2026-08-24, at rest and with the head stuck: 0px above
-       before this line and 4px after it, in both states. `.col` pays the 4px
-       back, so the band and every tile stay where they are. */
+    /* The head clips for the ellipsis below, so it clips the focus ring of the
+       control inside it as well. A 2px ring at 2px offset needs exactly this
+       4px, and `.col` pays it back so nothing moves. */
     padding: 4px 0;
     background: var(--ground);
     color: var(--faint);
     font-family: var(--font-mono);
     font-size: 9px;
-    /* The band of the note above. Every head carries it, so the five heads
-       keep one baseline, and the words sit in the middle of it because a line
-       box adds its leading above and below in equal parts. */
+    /* Every head carries it, so the five heads keep one baseline. */
     line-height: 24px;
     font-weight: 400;
     letter-spacing: 0.1em;
@@ -345,20 +280,16 @@
   }
 
   /*
-    The head of the selected column carries the quick move to the newest frame,
-    issue #21. It rides in a row that already exists, and the tree keeps its
-    height — the band above pays for the button, not the columns. Measured in
-    Chrome on 2026-08-24: the first tile sits at the same y as before the work.
+    The head of the selected column carries the quick move, in a row that
+    already exists, so the columns keep their height.
 
     The button is 24px because Lighthouse reads WCAG 2.5.8 through the axe
-    `target-size` rule, at weight 7. A 13.5px button, which is what the line box
-    of the words gives, scored 96 on the deployed audit of 100. The spacing
-    exception does not save it either: the head is sticky, so a tile scrolls
-    under it and there is no clear space to claim.
+    `target-size` rule at weight 7. A 13.5px button, which is what the line box
+    gives, scored 96 of 100 on the deployed audit. The spacing exception does
+    not save it: the head is sticky, so a tile scrolls under it.
 
-    The words truncate first. `min-width: 0` on the heading is what lets them,
-    because a flex item does not shrink below its content otherwise, and the
-    control must never be pushed out of the column.
+    `min-width: 0` on the heading is what lets the words truncate first — a flex
+    item does not shrink below its content otherwise.
   */
   .head-row {
     display: flex;
@@ -385,9 +316,8 @@
     /* 22 plus the two borders is 24, which is the target WCAG 2.5.8 asks for
        and the height of the band it sits in. See the note above. */
     line-height: 22px;
-    /* The row shouts, because every label in it is a label. The control is not
-       one, so it keeps its own case and reads as the one thing to press. A
-       browser that transforms button text on its own would take that away. */
+    /* The row shouts and the control does not, so it reads as the one thing
+       to press. */
     text-transform: none;
     color: var(--dim);
     cursor: pointer;
@@ -396,19 +326,14 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  /* The same ring as a tile carries, 2px at 2px offset. The column clips at
-     its padding box and a stuck head keeps the 8.75px of padding above it —
-     measured in Chrome on 2026-08-24 at four scroll positions, top to bottom.
-     The ring needs 4px, so it is never cut, unlike the tile ring that the
-     `.col` gutter above exists for. */
+  /* 2px at 2px offset. The column clips at its padding box and a stuck head
+     keeps 8.75px of padding above it, and the ring needs 4px. */
   .to-newest:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  /* The shut state changes the colour to another token that reads on this
-     ground, and never the opacity. The head is 9px type, and 60% of --dim on
-     --ground is under the 4.5:1 that small text needs. The ladder --dim >
-     --faint keeps the difference visible. */
+  /* Another token and never opacity: the head is 9px type, and 60% of --dim
+     on --ground is under the 4.5:1 small text needs. */
   .to-newest[aria-disabled='true'] {
     border-color: var(--line);
     color: var(--faint);
@@ -481,19 +406,13 @@
   }
 
   /*
-    The focus ring, drawn at both tiers in design/miller-columns.html: 2px at
-    2px offset, and 3px at 4px offset in the 544px column, because the same ring
-    reads differently at those sizes.
+    2px at 2px offset, and 3px at 4px offset in the 544px column, because the
+    same ring reads differently at those sizes. It goes on the tile and not the
+    card, which is the tile plus the meta line.
 
-    The ring goes on the tile and not on the card. The card is the tile plus the
-    meta line under it, so a ring around the card would put a long orange box
-    around three words of type and lose the square.
-
-    A ring on the selected tile is drawn in --text and not in --accent. The
-    selected tile already carries a 2px --accent border, so an accent ring one
-    gap outside it is the same colour twice and says nothing new. The light ring
-    also reads on any image, which matters because the tile behind it is a
-    photograph and not a surface this file chose.
+    On the selected tile it is --text and not --accent: that tile already
+    carries a 2px --accent border, and a light ring also reads on any image,
+    which matters because the surface behind it is a photograph.
   */
   .card:focus-visible {
     outline: none;
@@ -523,9 +442,8 @@
     color: var(--dim);
     text-align: center;
   }
-  /* The dashed edge means "still working". The drawn rule keyed it on
-     data-status="Pending", which left Reasoning, Generating and Ready with a
-     plain box. See design/handoff.md section 7 fix 2. */
+  /* The dashed edge means "still working", which is every status outside
+     TERMINAL and not `Pending` alone. */
   .ph.is-running {
     border: 1px dashed var(--line2);
   }
@@ -591,11 +509,9 @@
   .col-68 .meta .count { font-size: 8px; }
 
   /*
-    The 68px tier draws the frame number and the glyph only. The drawn file set
-    the state words at 7.5px and 8px, which nobody can read. The words stay in
-    the markup and leave the screen, so they still reach the accessible name
-    and a screen reader loses nothing. They return at 136px and above.
-    See design/handoff.md section 7 fix 3.
+    The 68px tier draws the frame number and the glyph only. The state words
+    stay in the markup and leave the screen, so they still reach the accessible
+    name. They return at 136px and above.
   */
   .s68 .ph-label,
   .col-68 .meta .state {
@@ -609,10 +525,9 @@
     white-space: nowrap;
   }
 
-  /* One card, wrapped as one list item. The wrapper is what keeps the form out
-     of the card, and it is what makes every child of the column list a
-     listitem. flex: none is on it because the wrapper is the flex child now,
-     and a shrinking wrapper squashes the tile inside it. */
+  /* The wrapper is what keeps the form out of the card and what makes every
+     child of the column list a listitem. `flex: none` because a shrinking
+     wrapper squashes the tile inside it. */
   .item {
     display: flex;
     flex: none;
@@ -621,18 +536,14 @@
 
   /* The selected item holds the card and the block under it. */
   .sel-group {
-    /* The block must read as part of the frame above it and not of the frame
-       below it. The column gap is 10px, so without this the block sits nearer
-       to the next card than to the card it acts on, and the position stops
-       saying what the form acts on. */
+    /* The column gap is 10px, so without this the block sits nearer the next
+       card than the one it acts on. */
     padding-bottom: 22px;
   }
 
-  /* The prompt and the composer sit under the selected card, never in a bar of
-     their own, and they scroll with the frame they belong to. The sticky
-     bottom of slice 4 is gone: it made the block a bar, and scrolling the
-     column left it under a different frame while it still acted on the
-     selection. */
+  /* It scrolls with the frame it belongs to. A sticky block becomes a bar, and
+     scrolling the column leaves it under a different frame while it still acts
+     on the selection. */
   .sel-block {
     display: flex;
     flex: none;
@@ -666,13 +577,9 @@
   }
 
   /*
-    A held frame says what happened, in the block under the card.
-
-    The rule is the edge and the words, never a colour of its own. The drawn
-    file gives the two moderation states an outlined square and a filled
-    square, so the shape already tells them apart on the tile, and a red block
-    here would make an ordinary event read as a fault. mvp.md section 11 gate 5
-    asks for a neutral card, and the accent is kept for the actions.
+    The edge and the words, never a colour of its own. The shape already tells
+    the two moderation states apart on the tile, and a red block here would make
+    an ordinary event read as a fault.
   */
   .held-note {
     display: flex;
@@ -728,18 +635,11 @@
   }
 
   /*
-    The build identity, top right.
+    Fixed and not in the flow: the page is one `h-dvh` column, and a block in
+    the flow would take height from the strip.
 
-    It is fixed and not in the flow, because the page is one `h-dvh` column and
-    a block in the flow would take height from the strip. The corner it lands in
-    is the right end of the header band, which the key panel never reaches: the
-    held row is short, the accepted row is short, and the prompt form puts its
-    Continue button a line lower.
-
-    `pointer-events: none` means the badge can never take a click from a tile
-    under it. The ground colour is carried so the chip stays legible if a column
-    ever scrolls behind it, and the z-index clears the sticky column heads,
-    which sit at 1.
+    `pointer-events: none`, so the badge can never take a click from a tile
+    under it. The z-index clears the sticky column heads, which sit at 1.
   */
   .build-badge {
     position: fixed;
@@ -759,22 +659,15 @@
   }
 
   /*
-    The band above the columns, issue #23.
-
-    Slice 4 drew a key form here and slice 8 hung the demo banner under it. The
-    two took 264px of a 932px screen, and the first tile started 320.5px down.
-    The band draws one row now, in every state, and the arithmetic is the row
-    the panel already drew once a key was held:
+    The band above the columns is one row in every state:
 
       12 padding + 24 line + 12 padding = 48
 
     The 24 is the target WCAG 2.5.8 asks of the control in the line, so the
-    height of the band is paid for by the thing that had to be 24px anyway.
+    height is paid for by the thing that had to be 24px anyway.
 
-    The row wraps and never clips. No line is cut, so the numbers the demo line
-    carries can never be the thing that goes. Measured in Chrome: one 24px line
-    at 1920, 1440 and 1280, in every state of the row, and three lines on a
-    390px phone, where the band is 102.5px and the first tile starts at 144px.
+    The row wraps and never clips, so no line is cut. Measured in Chrome: one
+    24px line at 1920, 1440 and 1280, and three lines on a 390px phone.
   */
   .key-band {
     padding: 12px 0;
@@ -786,14 +679,9 @@
     gap: 4px 12px;
     min-height: 24px;
   }
-  /*
-    The one control that leaves the sheet. It is a link, so it works before the
-    JavaScript arrives and it can be opened in a tab of its own.
-
-    The box around the words is the target, so the 24px is set here and nothing
-    about the 12px words changes. `.to-newest` pays for the same rule in the
-    column head — see the note there for what a 13.5px target scored.
-  */
+  /* A link, so it works before the JavaScript arrives. The box around the
+     words is the target, so the 24px is set here and the 12px words do not
+     change. See `.to-newest` for what a 13.5px target scored. */
   .key-link {
     display: inline-flex;
     align-items: center;
@@ -805,21 +693,14 @@
   .key-link:hover {
     color: var(--accent);
   }
-  /* The same ring as the tiles and the quick move carry, 2px at 2px offset.
-     Both controls here are small and both sit beside other words, so the ring
-     is drawn and not left to the browser. The band keeps 12px above and below
-     the line, and the ring needs 4px. */
+  /* 2px at 2px offset. The band keeps 12px above and below the line, and the
+     ring needs 4px. */
   .key-link:focus-visible,
   .row-more:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  /*
-    The second paragraph of the demo note, behind a control. It is the same
-    24px box and the same idiom as `.to-newest`, and it keeps its own case: the
-    row shouts, and a control that shouts with it stops reading as the thing to
-    press.
-  */
+  /* The same 24px box and idiom as `.to-newest`, and it keeps its own case. */
   .row-more {
     flex: none;
     border: 1px solid var(--line2);
@@ -839,20 +720,12 @@
     color: var(--accent);
   }
   /*
-    The palette switch, issue #26.
+    It rides in the row that already exists, so the band does not grow.
 
-    It rides in the row that already exists, so the columns keep the 90.5px of
-    first-tile offset that issue #23 won. Measured in Chrome on 2026-08-24 at
-    1920x932, 1440x800, 1280 and 390, in all four states of the row: the band
-    does not grow by a pixel.
+    It is the last thing in the row and is never pushed to the right end:
+    `.build-badge` is fixed in that corner at z-index 2 and would paint over it.
 
-    It is the last thing in the row and it is not pushed to the right end.
-    `.build-badge` is fixed in that corner at z-index 2, so a control under it
-    would be painted over.
-
-    24px, because Lighthouse reads WCAG 2.5.8 through the axe `target-size`
-    rule at weight 7. See the note on `.to-newest` for what a 13.5px control
-    scored on the deployed audit.
+    24px, for the `target-size` rule — see the note on `.to-newest`.
   */
   .theme-switch {
     display: inline-flex;
@@ -886,28 +759,17 @@
     stroke-linecap: round;
     stroke-linejoin: round;
   }
-  /* Which glyph is drawn. Both are in the markup and the palette arms at the
-     head of this file choose between them, so the glyph follows the same three
-     way rule as the colours. A rule keyed on the attribute alone would leave a
-     visitor on a light system, who carries no attribute, with the wrong glyph.
-     The selector is two classes deep because `.theme-switch svg` above would
-     otherwise win on specificity. */
+  /* Both glyphs are in the markup and the palette arms choose between them, so
+     a rule keyed on the attribute alone would leave a visitor on a light
+     system, who carries no attribute, with the wrong glyph. Two classes deep,
+     because `.theme-switch svg` above would otherwise win. */
   .theme-switch .theme-moon {
     display: var(--glyph-moon);
   }
   .theme-switch .theme-sun {
     display: var(--glyph-sun);
   }
-  /*
-    What the row has no line for. It is closed on the first paint, so the band
-    is one row for the visitor who never asks, and open it costs the columns
-    what the old banner cost them always.
-
-    Every colour here is --text, --dim or --accent, and none of them is
-    --faint. --faint was 3.3:1 on both dark grounds and it carried the whole of
-    the colour-contrast violation. Slice 9 raised it to 5.19:1 and 5.08:1, so
-    the token is safe now — see the palette block at the head of this file.
-  */
+  /* What the row has no line for, closed on the first paint. */
   .demo-more {
     display: flex;
     flex-direction: column;
@@ -928,37 +790,22 @@
   }
 
   /*
-    The whole-tree map, issue #7.
+    The whole-tree map, fixed and not in the flow, so it takes no height from
+    the strip.
 
-    It is fixed and not in the flow, for the same reason `.build-badge` is: the
-    page is one `h-dvh` column, and a block in the flow would take height from
-    the strip. Issue #23 won 90.5px of first-tile offset and this must not move
-    it by a pixel.
+    THE CORNER, AND THE SCROLLBAR IT SHARES. The strip scrolls sideways below
+    1440 and its scrollbar runs along the bottom edge of the window, in the same
+    corner. The 22px inset clears it: measured in a real Chrome window, and not
+    a headless one which draws no scrollbar at all, the bar is 15px tall at 1280
+    and at 390 and takes no room at 1920 and 1440.
 
-    THE CORNER, AND THE SCROLLBAR IT SHARES
-
-    The strip scrolls sideways below 1440, and its scrollbar runs along the
-    bottom edge of the window — the same corner this panel lands in. The 22px
-    inset clears it. Measured in a real Chrome window on 2026-08-24, and not in
-    a headless one, which draws no scrollbar at all: the bar is 15px tall at
-    1280 and at 390 and takes no room at 1920 and 1440. `elementFromPoint` at 2,
-    5 and 14 pixels above the bottom edge answers the scrollport and never the
-    panel, at all four widths, and the strip still scrolls sideways.
-
-    THE Z INDEX
-
-    `.build-badge` is fixed at z-index 2 in the opposite corner, and the sticky
-    column heads sit at 1. The panel takes 3, so a column head can never be
-    painted over it. The open map and its scrim take 4, so they cover the badge
-    as well — a modal that another chip sits on top of is not one.
+    THE Z INDEX. `.build-badge` is fixed at 2 and the sticky column heads sit at
+    1, so the panel takes 3. The open map and its scrim take 4, because a modal
+    that another chip sits on top of is not one.
   */
-  /*
-    The 22px is where the panel rests. The component writes a larger `bottom`
-    inline where the panel has to lift to clear a control of the composer, and
-    the rule is `liftOf` in src/lib/minimap.ts. The lift is never animated: a
-    transition would chase a card that is still loading, and the panel has to
-    settle in one frame.
-  */
+  /* Where the panel rests. The component writes a larger `bottom` inline where
+     it has to lift — `liftOf` in src/lib/minimap.ts. Never animated: a
+     transition would chase a card that is still loading. */
   .minimap-dock {
     position: fixed;
     right: 22px;
@@ -966,13 +813,8 @@
     z-index: 3;
   }
 
-  /*
-    The closed panel. It carries no words: the drawing is the label, and the
-    shape of the tree is readable without opening anything.
-
-    The whole panel is one target, which is what lets the dots inside it sit
-    closer than 24px. Pressing it opens the map and selects nothing.
-  */
+  /* The whole panel is one target, which is what lets the dots inside it sit
+     closer than 24px. */
   .minimap-shut {
     display: block;
     padding: 0;
@@ -1004,11 +846,8 @@
     background: var(--scrim);
   }
 
-  /*
-    The open map. It grows out of the same corner, and it always covers the
-    closed panel, which stays in the document so the focus has somewhere to
-    return to when Escape closes the map.
-  */
+  /* It covers the closed panel, which stays in the document so the focus has
+     somewhere to return to on Escape. */
   .minimap-open {
     position: fixed;
     right: 22px;
@@ -1043,9 +882,7 @@
   .minimap-count {
     margin-left: auto;
   }
-  /* 24px, because Lighthouse reads WCAG 2.5.8 through the axe `target-size`
-     rule at weight 7. See the note on `.to-newest` for what a 13.5px control
-     scored on the deployed audit. */
+  /* 24px, for the `target-size` rule. See `.to-newest`. */
   .minimap-close {
     display: inline-flex;
     flex: none;
@@ -1076,14 +913,12 @@
   }
 
   /*
-    The box the dots sit in. It scrolls only when the sheet is denser than the
-    window can hold at 24px between centres, and the dots keep their target
-    either way — a map that shrank them would ship overlapping controls.
+    It scrolls only when the sheet is denser than the window can hold at 24px
+    between centres, and the dots keep their target either way.
 
-    `margin: auto` on the canvas and not `justify-content`. A flex item centred
-    with `justify-content` cannot be scrolled back to its own start once it
-    overflows, which is a known defect of that pair and would hide the roots of
-    a wide tree.
+    `margin: auto` on the canvas and NOT `justify-content`: a flex item centred
+    that way cannot be scrolled back to its own start once it overflows, which
+    would hide the roots of a wide tree.
   */
   .minimap-field {
     display: flex;
@@ -1091,12 +926,8 @@
     height: var(--map-box-h);
     overflow: auto;
     /* The scrollport clips at its padding box, so it clips the focus ring of a
-       dot at either end of the box. `focus()` scrolls with `nearest`, which
-       stops the moment the 24px target is visible and leaves the 2px ring at
-       2px offset half outside. Measured in Chrome on 2026-08-24 at 34 and 35
-       leaves, which are the two densities where the content overflows by less
-       than the ring needs: 2px and 0px of room before this line, 4px after it.
-       Same defect as slice 4 and issue #21, in a third place. */
+       dot at either end. `focus()` scrolls with `nearest`, which stops the
+       moment the 24px target is visible and leaves the 2px ring half outside. */
     scroll-padding: 4px;
     scrollbar-width: thin;
     scrollbar-color: var(--line2) var(--panel);
@@ -1106,10 +937,9 @@
     flex: none;
     margin: auto;
   }
-  /* The list of dots lies over the drawing. `position: absolute` and never
-     `display: contents`, which browsers have dropped from the accessibility
-     tree before and which would take the list role with it. It lets a press
-     through everywhere except on a dot. */
+  /* `position: absolute` and NEVER `display: contents`, which browsers have
+     dropped from the accessibility tree before and which would take the list
+     role with it. */
   .minimap-dots {
     position: absolute;
     inset: 0;
@@ -1117,13 +947,9 @@
   }
 
   /*
-    One dot, one control. The circle under it is drawn by the SVG and this
-    button carries the target, the name and the ring.
-
-    24 by 24 in real CSS pixels, and never a `<rect>` inside a scaled viewBox,
+    24 by 24 in real CSS pixels, and NEVER a `<rect>` inside a scaled viewBox,
     which is not the same thing and is how a target-size gate gets missed. The
-    fit rule in src/lib/minimap.ts keeps the centres at least 24px apart, so no
-    two of these boxes ever overlap.
+    fit rule in src/lib/minimap.ts keeps the centres at least 24px apart.
   */
   .minimap-dot {
     position: absolute;
@@ -1138,12 +964,9 @@
     box-shadow: inset 0 0 0 1px var(--accent);
   }
   /*
-    `:focus` and not `:focus-visible`. The map opens with the focus put on a dot
+    `:focus` and NOT `:focus-visible`. The map opens with the focus put on a dot
     by script, and Chrome does not match `:focus-visible` on a programmatic
-    focus that follows a pointer press. A dot is reachable only while the map is
-    open, and the map is modal, so a ring that is always drawn on the focused
-    dot costs a pointer visitor nothing and is the only thing a keyboard visitor
-    has to go on. Measured in Chrome on 2026-08-24 — see the trace.
+    focus that follows a pointer press.
   */
   .minimap-dot:focus {
     outline: 2px solid var(--accent);

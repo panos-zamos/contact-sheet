@@ -2,12 +2,8 @@ import { db, TERMINAL, type NodeRow } from '@/lib/db';
 import { currentSession } from '@/lib/session';
 import { ensureWorker, type NodeEvent } from '@/lib/poller';
 
-/**
- * One SSE connection per open node. A reload re-attaches to a worker that is
- * already running (spec section 11 item 6) rather than starting a second one,
- * and a node that finished while the page was closed replays its final state
- * immediately and closes.
- */
+/** One SSE connection per open node. A reload re-attaches to a running worker
+ *  rather than starting a second one. */
 export async function GET(_req: Request, ctx: RouteContext<'/api/nodes/[id]/stream'>) {
   const { id } = await ctx.params;
   const sid = await currentSession();
@@ -36,20 +32,14 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/nodes/[id]/stre
         try { controller.close(); } catch { /* already closed by the client */ }
       };
 
-      // Whatever the node is now, say so before anything else. A client that
-      // reconnects must not have to wait for the next status change.
-      //
-      // `elapsedMs` rides along, measured here and not in the browser, because
-      // a browser clock can be minutes off and `created_at` is server time. On
-      // FLUX.2 the status can stay Pending from the first poll to the last, so
-      // the worker emits no status event in between and this is the only
-      // reading a reloaded page gets. See startedAtFromServer in
-      // src/lib/elapsed.ts.
+      // The current row first, so a client that reconnects does not wait for
+      // the next change. `elapsedMs` is measured here because a browser clock
+      // can be minutes off. On FLUX.2 the status can stay Pending from the
+      // first poll to the last, so this is the only reading a reload gets.
       send('state', { ...node, elapsedMs: Date.now() - node.created_at });
       if (TERMINAL.has(node.status)) { close(); return; }
 
-      // The node is not terminal, so a worker exists or is started here. It
-      // covers both phases: a frame with no polling_url is still being sent.
+      // Both phases: a frame with no `polling_url` is still being sent.
       const handle = ensureWorker(node);
       if (!handle) { close(); return; }
 
@@ -60,8 +50,7 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/nodes/[id]/stre
       };
       handle.listeners.add(listener);
 
-      // A comment line every 20 seconds, so a proxy does not close an idle
-      // connection while a long generation runs.
+      // A comment line every 20 s, so a proxy does not close an idle stream.
       const keepAlive = setInterval(() => {
         if (closed) { clearInterval(keepAlive); return; }
         try { controller.enqueue(encoder.encode(': keep-alive\n\n')); } catch { closed = true; }

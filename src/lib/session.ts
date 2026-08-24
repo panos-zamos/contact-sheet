@@ -4,9 +4,8 @@ import { id } from './ids';
 
 export const COOKIE = 'cs_session';
 
-// Section 6 of the spec: the visitor key is held in memory only, never in
-// SQLite and never in a log. A restart drops every key, the visitor enters it
-// again, and polling resumes. A key on disk is a key in a backup.
+// The visitor key is held in memory only, never in SQLite and never in a log.
+// A key on disk is a key in a backup. See mvp.md section 6.
 const holder = globalThis as unknown as { __csKeys?: Map<string, string> };
 const keys: Map<string, string> = holder.__csKeys ?? (holder.__csKeys = new Map());
 
@@ -22,7 +21,6 @@ export function hasKey(sessionId: string): boolean {
   return keys.has(sessionId);
 }
 
-/** Reads the session cookie and touches last_seen_at, which drives eviction. */
 export async function currentSession(): Promise<string | null> {
   const jar = await cookies();
   const sid = jar.get(COOKIE)?.value;
@@ -33,7 +31,6 @@ export async function currentSession(): Promise<string | null> {
   return sid;
 }
 
-/** Reads the session, creating one if the visitor has none yet. */
 export async function ensureSession(): Promise<string> {
   const existing = await currentSession();
   if (existing) return existing;

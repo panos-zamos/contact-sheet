@@ -1,4 +1,4 @@
-import { db, type NodeRow } from '@/lib/db';
+import { getDb, type NodeRow } from '@/lib/db';
 import { id } from '@/lib/ids';
 import { setKey } from '@/lib/session';
 import { MODEL } from '@/lib/bfl';
@@ -8,7 +8,7 @@ import { MODEL } from '@/lib/bfl';
 export function newSession(key: string | null = 'bfl_test_key'): string {
   const sid = id('s');
   const now = Date.now();
-  db.prepare('INSERT INTO session (id, created_at, last_seen_at) VALUES (?, ?, ?)')
+  getDb().prepare('INSERT INTO session (id, created_at, last_seen_at) VALUES (?, ?, ?)')
     .run(sid, now, now);
   if (key !== null) setKey(sid, key);
   return sid;
@@ -23,7 +23,7 @@ interface NodeOptions {
 
 export function insertNode(sessionId: string, o: NodeOptions = {}): NodeRow {
   const nodeId = id('n');
-  db.prepare(
+  getDb().prepare(
     `INSERT INTO node (id, session_id, parent_id, prompt, upsample, model,
                        polling_url, status, created_at)
      VALUES (?, ?, ?, ?, 0, ?, ?, 'Pending', ?)`,
@@ -33,7 +33,7 @@ export function insertNode(sessionId: string, o: NodeOptions = {}): NodeRow {
 }
 
 export function row(nodeId: string): NodeRow {
-  return db.prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
+  return getDb().prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
 }
 
 /** A PNG that carries real dimensions in its header and nothing else. */

@@ -1,4 +1,4 @@
-import { db, TERMINAL, type NodeRow } from '@/lib/db';
+import { getDb, TERMINAL, type NodeRow } from '@/lib/db';
 import { currentSession } from '@/lib/session';
 import { ensureWorker, type NodeEvent } from '@/lib/poller';
 
@@ -9,7 +9,7 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/nodes/[id]/stre
   const sid = await currentSession();
   if (!sid) return new Response('No session', { status: 401 });
 
-  const node = db.prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
+  const node = getDb().prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
     .get(id, sid) as NodeRow | undefined;
   if (!node) return new Response('No such node', { status: 404 });
 

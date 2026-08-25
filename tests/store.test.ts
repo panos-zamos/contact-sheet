@@ -8,12 +8,12 @@ import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { db, IMAGE_DIR, migrate } from '@/lib/db';
+import { getDb, IMAGE_DIR, migrate } from '@/lib/db';
 import { imageRow, readImage, storeImage } from '@/lib/store';
 import { jpegBytes, newSession, pngBytes } from './helpers';
 
 function imageCount(sessionId: string): number {
-  const r = db.prepare('SELECT count(*) AS n FROM image WHERE session_id = ?')
+  const r = getDb().prepare('SELECT count(*) AS n FROM image WHERE session_id = ?')
     .get(sessionId) as { n: number };
   return r.n;
 }

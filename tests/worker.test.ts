@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db, IMAGE_DIR } from '@/lib/db';
+import { getDb, IMAGE_DIR } from '@/lib/db';
 import { setKey } from '@/lib/session';
 import { imageRow, storeImage } from '@/lib/store';
 import { ensureWorker, handleFor, resumeSession, type NodeEvent } from '@/lib/poller';
@@ -311,7 +311,7 @@ describe('an edit', () => {
   function storedParent(sid: string): string {
     const parent = insertNode(sid);
     const imageId = storeImage(sid, jpegBytes(1024, 1024), 'image/jpeg');
-    db.prepare("UPDATE node SET image_id = ?, status = 'Stored' WHERE id = ?")
+    getDb().prepare("UPDATE node SET image_id = ?, status = 'Stored' WHERE id = ?")
       .run(imageId, parent.id);
     return parent.id;
   }
@@ -406,7 +406,7 @@ describe('resumeSession', () => {
   it('leaves a finished frame alone', () => {
     const sid = newSession();
     const node = insertNode(sid);
-    db.prepare("UPDATE node SET status = 'Stored' WHERE id = ?").run(node.id);
+    getDb().prepare("UPDATE node SET status = 'Stored' WHERE id = ?").run(node.id);
     expect(resumeSession(sid)).toBe(0);
   });
 });

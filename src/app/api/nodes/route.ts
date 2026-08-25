@@ -1,4 +1,4 @@
-import { db, type NodeRow } from '@/lib/db';
+import { getDb, type NodeRow } from '@/lib/db';
 import { id } from '@/lib/ids';
 import { currentSession, ensureSession, keyFor } from '@/lib/session';
 import { ensureWorker } from '@/lib/poller';
@@ -9,7 +9,7 @@ import * as bfl from '@/lib/bfl';
 export async function GET() {
   const sid = await currentSession();
   if (!sid) return Response.json({ nodes: [], hasKey: false });
-  const nodes = db.prepare('SELECT * FROM node WHERE session_id = ? ORDER BY created_at')
+  const nodes = getDb().prepare('SELECT * FROM node WHERE session_id = ? ORDER BY created_at')
     .all(sid) as NodeRow[];
   return Response.json({ nodes, hasKey: !!keyFor(sid) });
 }
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   // Here and not in the worker, so a bad parent is an answer to this request
   // instead of a frame that fails a moment later.
   if (body.parentId) {
-    const parent = db.prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
+    const parent = getDb().prepare('SELECT * FROM node WHERE id = ? AND session_id = ?')
       .get(body.parentId, sid) as NodeRow | undefined;
     if (!parent) return Response.json({ error: 'That frame is not on your sheet.' }, { status: 404 });
     if (!parent.image_id) {
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   }
 
   const nodeId = id('n');
-  db.prepare(
+  getDb().prepare(
     `INSERT INTO node (id, session_id, parent_id, prompt, upsample, model, seed, width, height,
                        status, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)`,
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
 
   // The frame exists before the vendor knows about it, and the worker keeps
   // sending it while the failure is transient.
-  const row = db.prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
+  const row = getDb().prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow;
   ensureWorker(row);
   return Response.json({ node: row }, { status: 201 });
 }

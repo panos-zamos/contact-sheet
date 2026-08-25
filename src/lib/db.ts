@@ -71,7 +71,7 @@ export function migrate(db: Database.Database): void {
 }
 
 function open(): Database.Database {
-  fs.mkdirSync(IMAGE_DIR, { recursive: true });
+  fs.mkdirSync(DATA_DIR, { recursive: true });
   const db = new Database(path.join(DATA_DIR, 'contact-sheet.sqlite'));
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
@@ -83,7 +83,13 @@ function open(): Database.Database {
 // On globalThis: a module-scope handle would open a new connection on every
 // hot reload and leak the old one.
 const holder = globalThis as unknown as { __csDb?: Database.Database };
-export const db: Database.Database = holder.__csDb ?? (holder.__csDb = open());
+
+/** Lazy on purpose: `next build` imports every route module once per
+ *  page-data worker, each worker a separate process, and a handle at module
+ *  scope put all of them on the same new file at once. */
+export function getDb(): Database.Database {
+  return holder.__csDb ?? (holder.__csDb = open());
+}
 
 export { TERMINAL } from './node';
 export type { NodeStatus, NodeRow } from './node';

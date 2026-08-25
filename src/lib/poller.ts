@@ -1,6 +1,6 @@
 /** One worker per unfinished node, owning both the submit and the poll.
  *  See docs/architecture.md section 4. */
-import { db, TERMINAL, type NodeRow, type NodeStatus } from './db';
+import { getDb, TERMINAL, type NodeRow, type NodeStatus } from './db';
 import { keyFor } from './session';
 import * as bfl from './bfl';
 import { storeImage, readImage } from './store';
@@ -50,7 +50,7 @@ export function handleFor(nodeId: string): Handle | undefined {
 }
 
 function nodeRow(nodeId: string): NodeRow | undefined {
-  return db.prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow | undefined;
+  return getDb().prepare('SELECT * FROM node WHERE id = ?').get(nodeId) as NodeRow | undefined;
 }
 
 function emit(h: Handle, e: NodeEvent): void {
@@ -67,13 +67,13 @@ function emitStatus(h: Handle): void {
 }
 
 function setStatus(nodeId: string, status: NodeStatus, detail?: string | null): void {
-  db.prepare('UPDATE node SET status = ?, error_detail = COALESCE(?, error_detail) WHERE id = ?')
+  getDb().prepare('UPDATE node SET status = ?, error_detail = COALESCE(?, error_detail) WHERE id = ?')
     .run(status, detail ?? null, nodeId);
 }
 
 function finish(h: Handle, status: NodeStatus, detail: string | null): void {
   setStatus(h.nodeId, status, detail);
-  db.prepare('UPDATE node SET finished_at = ? WHERE id = ?').run(Date.now(), h.nodeId);
+  getDb().prepare('UPDATE node SET finished_at = ? WHERE id = ?').run(Date.now(), h.nodeId);
   const row = nodeRow(h.nodeId);
   if (status === 'Stored' && row) emit(h, { type: 'done', nodeId: h.nodeId, node: row });
   else emit(h, { type: 'failed', nodeId: h.nodeId, status, detail });
@@ -104,7 +104,7 @@ async function submitOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
     upsample: row.upsample === 1,
   });
 
-  db.prepare(
+  getDb().prepare(
     `UPDATE node SET task_id = ?, polling_url = ?, cost_credits = ?,
                      input_mp = ?, output_mp = ?, error_detail = NULL
      WHERE id = ?`,
@@ -117,7 +117,7 @@ async function pollOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   const r = await bfl.poll(key, row.polling_url!);
 
   if (row.error_detail !== null) {
-    db.prepare('UPDATE node SET error_detail = NULL WHERE id = ?').run(row.id);
+    getDb().prepare('UPDATE node SET error_detail = NULL WHERE id = ?').run(row.id);
   }
   const status = r.status as NodeStatus;
 
@@ -125,7 +125,7 @@ async function pollOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
   // stored as it arrives and a bar is drawn only for a real number.
   if (r.progress !== h.progress) {
     h.progress = r.progress;
-    db.prepare('UPDATE node SET progress = ? WHERE id = ?').run(r.progress, row.id);
+    getDb().prepare('UPDATE node SET progress = ? WHERE id = ?').run(r.progress, row.id);
   }
   if (status !== h.status || h.detail !== null || r.progress !== null) {
     h.status = status;
@@ -139,7 +139,7 @@ async function pollOnce(h: Handle, row: NodeRow, key: string): Promise<void> {
     if (!url) { finish(h, 'Error', 'Ready with no sample URL.'); return; }
     const { bytes, mime } = await bfl.fetchSample(url);
     const imageId = storeImage(row.session_id, bytes, mime);
-    db.prepare(
+    getDb().prepare(
       `UPDATE node SET image_id = ?, effective_prompt = COALESCE(?, effective_prompt),
                        seed = COALESCE(seed, ?) WHERE id = ?`,
     ).run(imageId, r.result?.prompt ?? null, r.result?.seed ?? null, row.id);
@@ -228,7 +228,7 @@ export function ensureWorker(node: NodeRow): Handle | null {
       }
       // A retryable failure is not an outcome: a full queue must never destroy
       // a version. On an unfinished node `error_detail` is why it waits.
-      db.prepare('UPDATE node SET error_detail = ? WHERE id = ?').run(message, node.id);
+      getDb().prepare('UPDATE node SET error_detail = ? WHERE id = ?').run(message, node.id);
       if (h.detail !== message) { h.detail = message; emitStatus(h); }
       backoff = Math.min(backoff * 2, MAX_BACKOFF_MS);
       timer = setTimeout(tick, backoff);
@@ -247,7 +247,7 @@ export function ensureWorker(node: NodeRow): Handle | null {
  * stream for each on load, so counting new handles would always answer zero.
  */
 export function resumeSession(sessionId: string): number {
-  const rows = db.prepare(
+  const rows = getDb().prepare(
     `SELECT * FROM node WHERE session_id = ? AND status NOT IN
        ('Stored','Request Moderated','Content Moderated','Error','Task not found')`,
   ).all(sessionId) as NodeRow[];

@@ -1,7 +1,8 @@
 /**
  * THIS MODULE IMPORTS NOTHING, and that is the whole reason it exists.
  * `TERMINAL` is a value and not a type, so a browser component that read it
- * from `src/lib/db.ts` would pull in SQLite, which opens a file on load.
+ * from `src/lib/db.ts` would pull in the native SQLite binding, which no
+ * browser can load.
  */
 
 /** Status values the API returns, plus the one this app adds. */

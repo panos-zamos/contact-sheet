@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { db } from './db';
+import { getDb } from './db';
 import { id } from './ids';
 
 export const COOKIE = 'cs_session';
@@ -25,9 +25,9 @@ export async function currentSession(): Promise<string | null> {
   const jar = await cookies();
   const sid = jar.get(COOKIE)?.value;
   if (!sid) return null;
-  const row = db.prepare('SELECT id FROM session WHERE id = ?').get(sid);
+  const row = getDb().prepare('SELECT id FROM session WHERE id = ?').get(sid);
   if (!row) return null;
-  db.prepare('UPDATE session SET last_seen_at = ? WHERE id = ?').run(Date.now(), sid);
+  getDb().prepare('UPDATE session SET last_seen_at = ? WHERE id = ?').run(Date.now(), sid);
   return sid;
 }
 
@@ -36,7 +36,7 @@ export async function ensureSession(): Promise<string> {
   if (existing) return existing;
   const sid = id('s');
   const now = Date.now();
-  db.prepare('INSERT INTO session (id, created_at, last_seen_at) VALUES (?, ?, ?)')
+  getDb().prepare('INSERT INTO session (id, created_at, last_seen_at) VALUES (?, ?, ?)')
     .run(sid, now, now);
   (await cookies()).set(COOKIE, sid, {
     httpOnly: true, sameSite: 'lax', path: '/',

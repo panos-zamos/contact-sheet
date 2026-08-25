@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, IMAGE_DIR, type ImageRow } from './db';
+import { getDb, IMAGE_DIR, type ImageRow } from './db';
 import { id } from './ids';
 
 /** A path Turbopack cannot resolve at build time makes it trace the whole
@@ -34,10 +34,13 @@ export function storeImage(sessionId: string, bytes: Buffer, mime: string): stri
   const imageId = id('i');
   const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
   const rel = `${imageId}.${ext}`;
+  // The only thing that makes the directory, and the bytes go in before the
+  // first query would.
+  fs.mkdirSync(IMAGE_DIR, { recursive: true });
   fs.writeFileSync(imagePath(rel), bytes);
 
   const dim = dimensions(bytes);
-  db.prepare(
+  getDb().prepare(
     `INSERT INTO image (id, session_id, path, mime, bytes, width, height, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(imageId, sessionId, rel, mime, bytes.length, dim?.width ?? null, dim?.height ?? null, Date.now());
@@ -45,7 +48,7 @@ export function storeImage(sessionId: string, bytes: Buffer, mime: string): stri
 }
 
 export function imageRow(imageId: string): ImageRow | undefined {
-  return db.prepare('SELECT * FROM image WHERE id = ?').get(imageId) as ImageRow | undefined;
+  return getDb().prepare('SELECT * FROM image WHERE id = ?').get(imageId) as ImageRow | undefined;
 }
 
 export function readImage(imageId: string): { row: ImageRow; bytes: Buffer } | null {

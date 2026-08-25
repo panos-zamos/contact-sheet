@@ -10,8 +10,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -27,3 +27,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # `DATA_DIR` defaults to `./data`, and the directory is not in the
+      # checkout. A build that leaves one behind has opened the database at
+      # module scope again, which is what raced the page-data workers into
+      # SQLITE_BUSY. A green build does not catch that on its own: the race is
+      # lost only on some machines, on some runs.
+      - name: The build must open no database
+        run: |
+          [ ! -d data ] || { echo "::error::the build opened the database"; exit 1; }

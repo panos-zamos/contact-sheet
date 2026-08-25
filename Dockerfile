@@ -28,9 +28,6 @@ ARG BUILD_ID=unknown
 ARG BUILT_AT=
 ENV NEXT_PUBLIC_BUILD_ID=$BUILD_ID \
     NEXT_PUBLIC_BUILT_AT=$BUILT_AT
-# `next build` evaluates the route modules, and opening the database is a side
-# effect of importing one. It writes into the build stage and is thrown away.
-ENV DATA_DIR=/tmp/build-data
 RUN npm run build
 
 FROM node:24-slim AS runner
